@@ -254,7 +254,7 @@ export default function AssetMapping() {
                 )}
               </div>
               <div className="panel-body">
-                <p className="claim-text" style={{ marginBottom: 8 }}>{signal.claim.text}</p>
+                <p className="claim-text" style={{ marginBottom: 8 }}>{zh ? signal.claim.text : signal.claim.textEn ?? signal.claim.text}</p>
                 <div className="matrix-scroll">
                   <table className="metric-table">
                     <thead>
@@ -451,7 +451,7 @@ export default function AssetMapping() {
           <div className="callout">
             <strong>{zh ? "方法说明：" : "Method notes: "}</strong>
             <ul style={{ marginTop: 4, paddingLeft: 18, fontSize: 11.5, lineHeight: 1.65 }}>
-              {research.meta.notes.map((n, i) => (
+              {(zh ? research.meta.notes : research.meta.notesEn ?? research.meta.notes).map((n, i) => (
                 <li key={i}>{n}</li>
               ))}
             </ul>

@@ -44,6 +44,7 @@ export default function ResearchHome() {
   }
 
   const { domains, cur, hits, active, top } = view;
+  const quadrantLabel = zh ? cur.quadrantLabel : data.meta.quadrants?.[cur.quadrant]?.labelEn ?? cur.quadrant;
   const factors: [string, string, number][] = [
     ["growth", zh ? "增长" : "Growth", cur.growthScore],
     ["price", zh ? "价格" : "Prices", cur.priceScore],
@@ -105,14 +106,14 @@ export default function ResearchHome() {
               <div className="panel-head">
                 <h3>{zh ? "周期象限与五因子" : "Cycle quadrant and five factors"}</h3>
                 <span className="hint">
-                  {cur.quadrantLabel} · {data.meta.asOfMonth}
+                  {quadrantLabel} · {data.meta.asOfMonth}
                 </span>
               </div>
               <div className="panel-body">
                 <div className="factor-grid">
                   <div className="mapping-cell">
                     <div className="m-label">{zh ? "当前象限" : "Quadrant"}</div>
-                    <div className="m-val" style={{ color: P.red }}>{cur.quadrantLabel}</div>
+                    <div className="m-val" style={{ color: P.red }}>{quadrantLabel}</div>
                     <div className="m-sub">{cur.quadrant} · Z {cur.compositeZ}</div>
                   </div>
                   {factors.map(([key, label, score]) => (
@@ -151,7 +152,7 @@ export default function ResearchHome() {
                               </span>
                             )}
                             <span className="claim-meta" style={{ marginLeft: "auto", marginTop: 0 }}>
-                              {s.claim.assetName} · {s.claim.horizonMonths}M
+                              {zh ? s.claim.assetName : s.claim.assetNameEn} · {s.claim.horizonMonths}M
                             </span>
                           </div>
                           <div className="claim-meta">
@@ -253,7 +254,7 @@ export default function ResearchHome() {
                       <tr key={e.id}>
                         <td>{e.asOfMonth}</td>
                         <td>{zh ? e.signalName : e.signalNameEn}</td>
-                        <td>{e.assetName}</td>
+                        <td>{zh ? e.assetName : e.assetNameEn ?? e.assetName}</td>
                         <td>{e.horizonMonths}M</td>
                         <td className={directionClass(e.returnPct)}>{e.resolved ? fmtSigned(e.returnPct, 2) : "—"}</td>
                         <td>

@@ -249,6 +249,7 @@ export interface DomainDef {
   short: string;
   color: string;
   tagline: string;
+  taglineEn?: string;
   description: string;
   descriptionEn?: string;
   primary: string[];
@@ -331,9 +332,11 @@ export interface SignalClaim {
   direction: number;
   status: "active" | "insufficient";
   text: string;
+  textEn?: string;
   evidence: ClaimEvidence | null;
   baseline: Metrics | null;
   falsifier: string;
+  falsifierEn?: string | null;
 }
 
 export interface EventStudy {
@@ -356,6 +359,7 @@ export interface Signal {
   primaryAssets: string[];
   claimHorizon: number;
   falsifier: string;
+  falsifierEn?: string;
   current: SignalCurrent | null;
   claim: SignalClaim;
   backtests: Record<string, Record<string, HorizonCell>>;
@@ -381,8 +385,10 @@ export interface LedgerEntry {
   dataMonth: string;
   state: string;
   stateLabel: string;
+  stateLabelEn?: string;
   assetId: string;
   assetName: string;
+  assetNameEn?: string;
   horizonMonths: number;
   direction: number;
   benchmarkMedian: number;
@@ -396,6 +402,7 @@ export interface LedgerEntry {
   resolvedAt: string | null;
   createdAt: string;
   falsifier: string;
+  falsifierEn?: string | null;
 }
 
 export interface ResearchMeta {
@@ -409,6 +416,7 @@ export interface ResearchMeta {
   assets: { id: string; name: string; nameEn: string; kind: string; note: string }[];
   domains: DomainDef[];
   notes: string[];
+  notesEn?: string[];
   signalCount: number;
 }
 

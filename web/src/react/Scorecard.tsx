@@ -93,11 +93,11 @@ export default function Scorecard() {
                       )}
                     </div>
                     <span className="hint">
-                      {s.indicator} · lag {s.lagMonths}M · {s.claim.assetName} · {s.claim.horizonMonths}M
+                      {s.indicator} · lag {s.lagMonths}M · {zh ? s.claim.assetName : s.claim.assetNameEn} · {s.claim.horizonMonths}M
                     </span>
                   </div>
                   <div className="panel-body">
-                    <p className="claim-text">{s.claim.text}</p>
+                    <p className="claim-text">{zh ? s.claim.text : s.claim.textEn ?? s.claim.text}</p>
                     <div className="mapping-grid" style={{ marginTop: 8 }}>
                       <div className="mapping-cell">
                         <div className="m-label">{zh ? "条件中位" : "Cond. median"}</div>
@@ -122,7 +122,7 @@ export default function Scorecard() {
                     </div>
                     <div className="callout" style={{ marginTop: 8 }}>
                       <strong>{zh ? "失效条件：" : "Falsifier: "}</strong>
-                      {s.claim.falsifier}
+                      {zh ? s.claim.falsifier : s.claim.falsifierEn ?? s.claim.falsifier}
                     </div>
                     <div style={{ marginTop: 8, display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11.5 }}>
                       <a href={`/mapping?signal=${s.id}`}>{zh ? "在资产映射中查看该信号 →" : "Open in asset mapping →"}</a>
@@ -176,8 +176,8 @@ export default function Scorecard() {
                       <td>{e.asOfMonth}</td>
                       <td>{e.dataMonth}</td>
                       <td>{zh ? e.signalName : e.signalNameEn}</td>
-                      <td>{e.stateLabel}</td>
-                      <td>{e.assetName}</td>
+                      <td>{zh ? e.stateLabel : e.stateLabelEn ?? e.stateLabel}</td>
+                      <td>{zh ? e.assetName : e.assetNameEn ?? e.assetName}</td>
                       <td>{e.horizonMonths}M</td>
                       <td>{e.direction > 0 ? (zh ? "高于基线" : "Beat") : zh ? "低于基线" : "Lag"}</td>
                       <td>{fmtSigned(e.benchmarkMedian, 2)}</td>

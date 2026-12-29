@@ -23,7 +23,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若信用脉冲方向在未来 3 个月对应资产的条件中位收益不高于无条件基线，且条件胜率低于 50%，则该信号失效。"
+    "falsifier": "若信用脉冲方向在未来 3 个月对应资产的条件中位收益不高于无条件基线，且条件胜率低于 50%，则该信号失效。",
+    "falsifierEn": "Fails if, over the next three months, the conditional median return of the mapped assets does not exceed the unconditional baseline and the conditional win rate is below 50%.",
+    "stateLabelEn": "Contracting",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "fci_state:2026-12:csi300:3M",
@@ -49,7 +52,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若宽松状态未来 3 个月权益/债券收益未高于收紧状态，或宽松状态胜率不高于无条件基线，则该信号失效。"
+    "falsifier": "若宽松状态未来 3 个月权益/债券收益未高于收紧状态，或宽松状态胜率不高于无条件基线，则该信号失效。",
+    "falsifierEn": "Fails if easy conditions do not deliver higher equity/bond returns than tight conditions over the next three months, or the easy-state win rate is not above the unconditional baseline.",
+    "stateLabelEn": "Neutral",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "policy_gap_state:2026-12:bond_10y_etf:3M",
@@ -75,7 +81,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若偏松状态下未来 3 个月债券/权益收益不高于偏紧状态，或条件中位收益不高于无条件基线，则该信号失效。"
+    "falsifier": "若偏松状态下未来 3 个月债券/权益收益不高于偏紧状态，或条件中位收益不高于无条件基线，则该信号失效。",
+    "falsifierEn": "Fails if accommodative states do not deliver higher bond/equity returns than tight states over the next three months, or the conditional median does not exceed the unconditional baseline.",
+    "stateLabelEn": "Accommodative",
+    "assetNameEn": "10Y CGB ETF"
   },
   {
     "id": "highfreq_state:2026-12:csi300:1M",
@@ -101,7 +110,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若高频景气偏强时未来 1 个月风险资产收益未高于偏弱时，或条件胜率不高于 50%，则该信号失效。"
+    "falsifier": "若高频景气偏强时未来 1 个月风险资产收益未高于偏弱时，或条件胜率不高于 50%，则该信号失效。",
+    "falsifierEn": "Fails if risk-on states do not deliver higher risk-asset returns than risk-off states over the next month, or the conditional win rate is not above 50%.",
+    "stateLabelEn": "Risk-off",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "m2_gdp_state:2026-12:csi300:3M",
@@ -127,7 +139,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若缺口为正时未来 3 个月权益/债券收益未高于缺口为负时，则该信号失效。"
+    "falsifier": "若缺口为正时未来 3 个月权益/债券收益未高于缺口为负时，则该信号失效。",
+    "falsifierEn": "Fails if a positive gap does not deliver higher equity/bond returns than a negative gap over the next three months.",
+    "stateLabelEn": "Ample",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "export_volume_state:2026-12:csi300:3M",
@@ -153,7 +168,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若出口量代理扩张时未来 3 个月沪深300/铜收益未高于收缩时，则该信号失效。"
+    "falsifier": "若出口量代理扩张时未来 3 个月沪深300/铜收益未高于收缩时，则该信号失效。",
+    "falsifierEn": "Fails if expanding export volume does not deliver higher CSI 300 / copper returns than contracting volume over the next three months.",
+    "stateLabelEn": "Expanding",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "fiscal_momentum_state:2026-12:csi300:3M",
@@ -179,7 +197,10 @@
     "resolved": false,
     "resolvedAt": null,
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若财政力度动量偏扩张时未来 3 个月权益/螺纹钢收益未高于偏收紧时，则该信号失效。"
+    "falsifier": "若财政力度动量偏扩张时未来 3 个月权益/螺纹钢收益未高于偏收紧时，则该信号失效。",
+    "falsifierEn": "Fails if loosening fiscal momentum does not deliver higher equity/rebar returns than tightening over the next three months.",
+    "stateLabelEn": "Loosening",
+    "assetNameEn": "CSI 300"
   },
   {
     "id": "credit_momentum_state:2026-05:csi300:3M",
@@ -205,6 +226,9 @@
     "resolved": true,
     "resolvedAt": "2026-12-29",
     "createdAt": "2026-12-29T10:24:31.702Z",
-    "falsifier": "若信用脉冲加速时未来 3 个月权益/铜收益未高于减速时，则该信号失效。"
+    "falsifier": "若信用脉冲加速时未来 3 个月权益/铜收益未高于减速时，则该信号失效。",
+    "falsifierEn": "Fails if accelerating credit momentum does not deliver higher equity/copper returns than decelerating momentum over the next three months.",
+    "stateLabelEn": "Decelerating",
+    "assetNameEn": "CSI 300"
   }
 ]

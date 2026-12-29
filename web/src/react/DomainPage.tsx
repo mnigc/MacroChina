@@ -173,7 +173,7 @@ export default function DomainPage({ domainId }: Props) {
                               "—"
                             )}
                           </td>
-                          <td>{s.claim.assetName}</td>
+                          <td>{zh ? s.claim.assetName : s.claim.assetNameEn}</td>
                           <td>{s.claim.horizonMonths}M</td>
                           <td className={directionClass(ev ? ev.median : null)}>{ev ? fmtSigned(ev.median, 2) : "—"}</td>
                           <td>{ev ? fmtSigned(ev.baselineMedian, 2) : "—"}</td>

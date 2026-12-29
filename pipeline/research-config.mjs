@@ -81,6 +81,7 @@ export const DOMAINS = [
     short: "增长",
     color: "#b53a2c",
     tagline: "生产、需求、盈利与高频景气",
+    taglineEn: "Production, demand, profit and high-frequency activity",
     description:
       "GDP、工业增加值、社零、固投与 PMI 构成增长读数，盈利周期代理与高频市场景气作为辅助。库存周期缺少稳定的免费库存源，用 PPI、PMI 与融资成本代理。",
     descriptionEn:
@@ -95,6 +96,7 @@ export const DOMAINS = [
     short: "信用",
     color: "#a97724",
     tagline: "社融、M2、信贷与金融条件",
+    taglineEn: "TSF, M2, loans and financial conditions",
     description:
       "以社融、M2/M1、信贷、信用脉冲与社融—M2 剪刀差判断信用扩张的方向与速度；金融条件指数（FCI）把实际利率、信用脉冲、汇率、权益与期限利差合成一个状态变量。分项按发布时点对齐，社融增量源滞后时以人民银行报告锚点补点。",
     descriptionEn:
@@ -109,6 +111,7 @@ export const DOMAINS = [
     short: "地产财政",
     color: "#2e6e58",
     tagline: "房价、地产链与财政力度",
+    taglineEn: "Home prices, property chain and fiscal stance",
     description:
       "以 70 城房价扩散指数、房价同比均值、螺纹钢与铁矿石合成地产链景气；财政端跟踪收入相对名义增长的力度及其动量。该财政指标只覆盖收入端，不含支出与赤字，不能当作完整的财政脉冲。",
     descriptionEn:
@@ -123,6 +126,7 @@ export const DOMAINS = [
     short: "通胀",
     color: "#7a4e8e",
     tagline: "CPI、PPI、平减指数与价格温度",
+    taglineEn: "CPI, PPI, deflator and price temperature",
     description:
       "CPI、PPI、GDP 平减指数代理与房价同比合成价格温度，用作周期象限纵轴；出口额同比与 PPI 同比之差用于观察价格对出口量的扰动。",
     descriptionEn:
@@ -137,6 +141,7 @@ export const DOMAINS = [
     short: "外部",
     color: "#1f5f6b",
     tagline: "出口、汇率与储备",
+    taglineEn: "Exports, FX and reserves",
     description:
       "出口、进口、贸易差额、外储与黄金储备、离岸人民币与外部环境得分刻画外需和外部约束；出口量代理用出口额同比减 PPI 同比，粗略区分价格与数量。",
     descriptionEn:
@@ -151,6 +156,7 @@ export const DOMAINS = [
     short: "政策市场",
     color: "#8e5a2a",
     tagline: "利率、政策立场与权益",
+    taglineEn: "Rates, policy stance and equities",
     description:
       "10Y 国债、期限利差、实际利率与政策立场偏离（10Y 收益率对增长和通胀基本面的滚动 OLS 残差）刻画政策松紧；沪深300、十年国债 ETF、黄金 ETF 与商品进入资产映射。",
     descriptionEn:
@@ -192,6 +198,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "csi500", "bond_10y_etf", "copper"],
     claimHorizon: 3,
     falsifier: "若未来 3 个月该象限主资产的收益中位数未跑赢无条件基线，且滚动记分卡命中率低于 50%，则判定该象限的资产含义失效。",
+    falsifierEn: "The quadrant's asset implication fails if, over the next three months, the median return of its primary assets does not beat the unconditional baseline and the rolling scorecard hit rate stays below 50%.",
   },
   {
     id: "credit_impulse_dir",
@@ -210,6 +217,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "csi500", "copper", "bond_10y_etf"],
     claimHorizon: 3,
     falsifier: "若信用脉冲方向在未来 3 个月对应资产的条件中位收益不高于无条件基线，且条件胜率低于 50%，则该信号失效。",
+    falsifierEn: "Fails if, over the next three months, the conditional median return of the mapped assets does not exceed the unconditional baseline and the conditional win rate is below 50%.",
   },
   {
     id: "fci_state",
@@ -229,6 +237,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "bond_10y_etf", "gold_etf", "csi500"],
     claimHorizon: 3,
     falsifier: "若宽松状态未来 3 个月权益/债券收益未高于收紧状态，或宽松状态胜率不高于无条件基线，则该信号失效。",
+    falsifierEn: "Fails if easy conditions do not deliver higher equity/bond returns than tight conditions over the next three months, or the easy-state win rate is not above the unconditional baseline.",
   },
   {
     id: "policy_gap_state",
@@ -248,6 +257,7 @@ export const SIGNALS = [
     primaryAssets: ["bond_10y_etf", "csi300", "csi500"],
     claimHorizon: 3,
     falsifier: "若偏松状态下未来 3 个月债券/权益收益不高于偏紧状态，或条件中位收益不高于无条件基线，则该信号失效。",
+    falsifierEn: "Fails if accommodative states do not deliver higher bond/equity returns than tight states over the next three months, or the conditional median does not exceed the unconditional baseline.",
   },
   {
     id: "property_state",
@@ -267,6 +277,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "rebar", "copper", "csi500"],
     claimHorizon: 3,
     falsifier: "若改善状态下未来 3 个月地产链相关资产（螺纹钢/沪深300）收益未高于走弱状态，则该信号失效。",
+    falsifierEn: "Fails if improving states do not deliver higher returns on property-chain assets (rebar, CSI 300) than weak states over the next three months.",
   },
   {
     id: "external_state",
@@ -286,6 +297,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "usdcnh", "copper", "csi500"],
     claimHorizon: 3,
     falsifier: "若外部环境偏强时未来 3 个月人民币计价资产收益未高于偏弱时，或 USD/CNH 方向与定义相反，则该信号失效。",
+    falsifierEn: "Fails if strong external states do not deliver higher CNY asset returns than weak states over the next three months, or USD/CNH moves opposite to the definition.",
   },
   {
     id: "profit_state",
@@ -305,6 +317,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "csi500", "csi1000", "chinext"],
     claimHorizon: 3,
     falsifier: "若盈利周期改善状态下未来 3 个月权益资产收益未高于走弱状态，或改善状态胜率低于 50%，则该信号失效。",
+    falsifierEn: "Fails if improving profit states do not deliver higher equity returns than weakening states over the next three months, or the improving-state win rate is below 50%.",
   },
   {
     id: "highfreq_state",
@@ -324,6 +337,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "copper", "rebar", "csi500"],
     claimHorizon: 1,
     falsifier: "若高频景气偏强时未来 1 个月风险资产收益未高于偏弱时，或条件胜率不高于 50%，则该信号失效。",
+    falsifierEn: "Fails if risk-on states do not deliver higher risk-asset returns than risk-off states over the next month, or the conditional win rate is not above 50%.",
   },
   {
     id: "m2_gdp_state",
@@ -342,6 +356,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "bond_10y_etf", "csi500"],
     claimHorizon: 3,
     falsifier: "若缺口为正时未来 3 个月权益/债券收益未高于缺口为负时，则该信号失效。",
+    falsifierEn: "Fails if a positive gap does not deliver higher equity/bond returns than a negative gap over the next three months.",
   },
   {
     id: "export_volume_state",
@@ -360,6 +375,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "usdcnh", "copper"],
     claimHorizon: 3,
     falsifier: "若出口量代理扩张时未来 3 个月沪深300/铜收益未高于收缩时，则该信号失效。",
+    falsifierEn: "Fails if expanding export volume does not deliver higher CSI 300 / copper returns than contracting volume over the next three months.",
   },
   {
     id: "credit_momentum_state",
@@ -378,6 +394,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "csi500", "copper"],
     claimHorizon: 3,
     falsifier: "若信用脉冲加速时未来 3 个月权益/铜收益未高于减速时，则该信号失效。",
+    falsifierEn: "Fails if accelerating credit momentum does not deliver higher equity/copper returns than decelerating momentum over the next three months.",
   },
   {
     id: "fiscal_momentum_state",
@@ -396,6 +413,7 @@ export const SIGNALS = [
     primaryAssets: ["csi300", "rebar", "copper"],
     claimHorizon: 3,
     falsifier: "若财政力度动量偏扩张时未来 3 个月权益/螺纹钢收益未高于偏收紧时，则该信号失效。",
+    falsifierEn: "Fails if loosening fiscal momentum does not deliver higher equity/rebar returns than tightening over the next three months.",
   },
 ];
 
@@ -414,4 +432,12 @@ export const RESEARCH_NOTES = [
   "样本数少于 10 的条件组合不展示结论；显著性使用 Welch t 统计量，仅作参考，不构成投资建议。",
   "回测未计交易成本、滑点、税费与期货展期损益；指数为价格指数不含股息，ETF 为前复权价。",
   "信号定义、状态阈值与失效条件在信号契约中固定并公开，按月在 data/claim-ledger.json 中记录与结算，避免事后改写。",
+];
+
+export const RESEARCH_NOTES_EN = [
+  "Signals use only data published by the end of the signal month; monthly macro signals are lagged one month before trading, and the daily market signal is confirmed at the month-end close with entry at the next close.",
+  "Forward returns are sampled without overlap (step equal to the horizon) to avoid inflated significance; every conditional group reports the unconditional baseline and sample size.",
+  "Conditional groups with fewer than 10 observations show no call; significance uses Welch's t and is for reference only, not investment advice.",
+  "Backtests exclude transaction costs, slippage, taxes and futures roll yield; indices are price indices excluding dividends, ETFs use adjusted prices.",
+  "Signal definitions, state thresholds and falsifiers are fixed and public, recorded and settled monthly in data/claim-ledger.json.",
 ];

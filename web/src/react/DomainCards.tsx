@@ -21,8 +21,8 @@ export default function DomainCard({ domain, dataset, research }: Props) {
         <span className="d-name">{zh ? domain.name : domain.nameEn}</span>
         <span className="domain-dot" style={{ background: domain.color }} />
       </div>
-      <div className="d-tagline">{domain.tagline}</div>
-      <div className="d-desc">{domain.description}</div>
+      <div className="d-tagline">{zh ? domain.tagline : domain.taglineEn ?? domain.tagline}</div>
+      <div className="d-desc">{zh ? domain.description : domain.descriptionEn ?? domain.description}</div>
       <div className="d-meta">
         <span>{indicators.length} {zh ? "指标" : "indicators"}</span>
         <span>{signals.length} {zh ? "信号" : "signals"}</span>

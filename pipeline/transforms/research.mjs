@@ -16,6 +16,7 @@ import {
   EXTRA_ASSETS,
   HORIZONS,
   RESEARCH_NOTES,
+  RESEARCH_NOTES_EN,
   SIGNALS,
   SIGNAL_MAP,
 } from "../research-config.mjs";
@@ -320,15 +321,21 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
     const base = cell?.baseline ?? null;
     const enough = !!(cond && cond.enough);
     let claimText;
+    let claimTextEn;
     if (!cur || !label) {
       claimText = "当前无可用信号状态（数据尚未发布）。";
+      claimTextEn = "No usable signal state (data not yet published).";
     } else if (!cond || !base) {
       claimText = `${label.zh}状态下暂无可用回测样本。`;
+      claimTextEn = `No backtest samples for the ${label.en} state.`;
     } else if (!enough) {
       claimText = `${label.zh}状态下未来 ${h} 个月${assetName(primaryAsset)}样本仅 ${cond.n} 个（<${MIN_SAMPLES}），暂不出具可检验结论；无条件基线中位收益 ${base.median}%。`;
+      claimTextEn = `Only ${cond.n} observations for ${assetNameEn(primaryAsset)} over ${h} months in the ${label.en} state (<${MIN_SAMPLES}); no testable call. Unconditional baseline median ${base.median}%.`;
     } else {
       const direction = cond.median >= base.median ? "跑赢" : "跑输";
       claimText = `${label.zh}状态下，未来 ${h} 个月${assetName(primaryAsset)}条件中位收益 ${cond.median}%（无条件基线 ${base.median}%，胜率 ${cond.winRate}%，样本 ${cond.n}，t=${cond.t ?? "—"}），历史上相对基线${direction}。`;
+      const dirEn = cond.median >= base.median ? "above" : "below";
+      claimTextEn = `In the ${label.en} state, ${assetNameEn(primaryAsset)} median return over the next ${h} months is ${cond.median}% (baseline ${base.median}%, win rate ${cond.winRate}%, n=${cond.n}, t=${cond.t ?? "—"}), ${dirEn} the baseline.`;
     }
     const direction = cond && base ? (cond.median >= base.median ? 1 : -1) : 0;
     return {
@@ -356,6 +363,7 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
         direction,
         status: enough ? "active" : "insufficient",
         text: claimText,
+        textEn: claimTextEn,
         evidence: cond
           ? {
               n: cond.n,
@@ -372,6 +380,7 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
           : null,
         baseline: base,
         falsifier: signal.falsifier,
+        falsifierEn: signal.falsifierEn ?? null,
       },
       backtests: backtests[signal.id],
       events: events[signal.id] ?? null,
@@ -385,6 +394,17 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
   // 结算已有 claim（并在追加当月 claim 后再结算一次，覆盖数据滞后信号的历史判断）
   const resolveLedger = () => {
     for (const entry of ledgerNext) {
+      const sig = SIGNAL_MAP[entry.signalId];
+      if (sig) {
+        if (!entry.signalNameEn) entry.signalNameEn = sig.nameEn;
+        if (!entry.falsifierEn) entry.falsifierEn = sig.falsifierEn ?? null;
+        if (!entry.stateLabelEn && entry.state) {
+          entry.stateLabelEn = sig.states.find((x) => x.id === entry.state)?.labelEn ?? entry.state;
+        }
+      }
+      if (!entry.assetNameEn) {
+        entry.assetNameEn = availableAssets.find((a) => a.id === entry.assetId)?.nameEn ?? entry.assetId;
+      }
       const asset = assetSeries[entry.assetId];
       if (!asset) continue;
       if (!entry.entryDate) {
@@ -437,8 +457,10 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
       dataMonth: s.claim.dataMonth,
       state: s.current.state,
       stateLabel: s.current.stateLabel,
+      stateLabelEn: s.current.stateLabelEn,
       assetId: s.claim.assetId,
       assetName: s.claim.assetName,
+      assetNameEn: s.claim.assetNameEn,
       horizonMonths: s.claim.horizonMonths,
       direction: s.claim.direction,
       benchmarkMedian: s.claim.baseline?.median ?? null,
@@ -452,6 +474,7 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
       resolvedAt: null,
       createdAt: generatedAt,
       falsifier: s.claim.falsifier,
+      falsifierEn: s.claim.falsifierEn ?? null,
     });
   }
 
@@ -471,6 +494,7 @@ export function buildResearch({ series, internals, regime, asOfDate, ledger = []
       assets: availableAssets,
       domains: DOMAINS,
       notes: RESEARCH_NOTES,
+      notesEn: RESEARCH_NOTES_EN,
       signalCount: SIGNALS.length,
     },
     assetStats,
