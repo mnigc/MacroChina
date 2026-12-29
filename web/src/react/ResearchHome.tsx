@@ -100,7 +100,7 @@ export default function ResearchHome() {
               {zh ? "信号契约 →" : "Signal contracts →"}
             </a>
           </div>
-          <div className="two-col">
+          <div className="two-col two-col-stretch">
             <article className="panel">
               <div className="panel-head">
                 <h3>{zh ? "周期象限与五因子" : "Cycle quadrant and five factors"}</h3>
@@ -109,7 +109,7 @@ export default function ResearchHome() {
                 </span>
               </div>
               <div className="panel-body">
-                <div className="mapping-grid">
+                <div className="factor-grid">
                   <div className="mapping-cell">
                     <div className="m-label">{zh ? "当前象限" : "Quadrant"}</div>
                     <div className="m-val" style={{ color: P.red }}>{cur.quadrantLabel}</div>
@@ -202,7 +202,7 @@ export default function ResearchHome() {
               </span>
             </div>
           </div>
-          <div className="two-col">
+          <div className="two-col two-col-stretch">
             <article className="panel">
               <div className="panel-head">
                 <h3>{zh ? "资产表现" : "Asset performance"}</h3>
