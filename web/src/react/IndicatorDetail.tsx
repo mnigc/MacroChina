@@ -240,7 +240,6 @@ export default function IndicatorDetail({ id }: { id: string }) {
     ],
   };
 
-  const chgColor = chg.dir === "up" ? "#F0A08E" : chg.dir === "down" ? "#8FC9B2" : "rgba(248,243,232,0.7)";
   const yoyVal = ind.yoyDelta ?? ind.yoyPct ?? 0;
   const deltaText =
     ind.delta === null
@@ -298,7 +297,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
             <span className="v">{fmtNumber(ind.latest, precisionOf(ind))}</span>
             {ind.unit && <span className="u">{unitText(ind.unit, lang)}</span>}
           </div>
-          <div className={`chg ${chg.dir}`} style={{ color: chgColor }}>
+          <div className={`chg ${chg.dir}`}>
             {chg.text}
           </div>
           <div className="date">

@@ -1499,18 +1499,20 @@ ul, ol {
   flex: none;
   min-width: 190px;
   padding: 10px 12px;
-  background: var(--ink-solid);
-  color: #f8f3e8;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--red);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
-.detail-quote .label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; color: rgba(248, 243, 232, 0.5); text-transform: uppercase; }
+.detail-quote .label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
 .detail-quote .big { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
 .detail-quote .big .v { font-family: var(--mono); font-size: 27px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
-.detail-quote .big .u { font-size: 11px; color: rgba(248, 243, 232, 0.65); }
+.detail-quote .big .u { font-size: 11px; color: var(--muted); }
 .detail-quote .chg { margin-top: 4px; font-family: var(--mono); font-size: 11.5px; font-weight: 600; }
-.detail-quote .date { margin-top: 4px; font-family: var(--mono); font-size: 10px; color: rgba(248, 243, 232, 0.48); }
+.detail-quote .date { margin-top: 4px; font-family: var(--mono); font-size: 10px; color: var(--faint); }
 
 .stale-banner {
   display: flex;
@@ -1598,13 +1600,15 @@ ul, ol {
 .method-box .meta-row b { color: var(--ink-2); font-weight: 600; }
 
 .formula {
-  margin-top: 12px;
-  padding: 12px 14px;
-  background: var(--ink-solid);
-  color: #f4eddc;
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--red);
   font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 11.5px;
+  line-height: 1.65;
   border-radius: 3px;
   overflow-x: auto;
 }
@@ -1841,15 +1845,17 @@ ul, ol {
 .formula-block {
   margin-top: 10px;
   padding: 10px 12px;
-  background: var(--ink-solid);
-  color: #f6efdf;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--red);
   border-radius: 3px;
   font-family: var(--mono);
   font-size: 11.5px;
   line-height: 1.7;
   overflow-x: auto;
 }
-.formula-block .hl { color: #e6b17a; }
+.formula-block .hl { color: var(--red); }
 
 .source-table { width: 100%; border-collapse: collapse; margin-top: 10px; background: var(--surface); border: 1px solid var(--line); }
 .source-table th { text-align: left; padding: 6px 9px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line); }
