@@ -12,12 +12,6 @@ interface Props {
 }
 
 const ROLE_ORDER: RoleKey[] = ["state", "driver", "validation", "signal"];
-const ROLE_NAMES: Record<RoleKey, { zh: string; en: string; hint: string }> = {
-  state: { zh: "状态", en: "State", hint: "现在在哪" },
-  driver: { zh: "驱动", en: "Driver", hint: "为什么变化" },
-  validation: { zh: "验证", en: "Validation", hint: "交叉核对" },
-  signal: { zh: "资产信号", en: "Asset signal", hint: "映射到资产" },
-};
 
 function IndicatorCard({ ind }: { ind: Indicator }) {
   const lang = useLang();
@@ -33,17 +27,13 @@ function IndicatorCard({ ind }: { ind: Indicator }) {
       <div className="ic-sub">
         {fmtDate(ind.latestDate, ind.frequency)} · {zh ? "较上期" : "vs prev"}{" "}
         <span className={chg.dir === "up" ? "up" : chg.dir === "down" ? "down" : "flat"}>{chg.text}</span>
-        {ind.zscore !== null && (
-          <>
-            {" "}· Z {fmtPlain(ind.zscore, 2)}
-          </>
-        )}
+        {ind.zscore !== null && <> · Z {fmtPlain(ind.zscore, 2)}</>}
       </div>
       <div className="ic-foot">
         <span className="ic-sub">
           {zh ? "分位" : "Pct"} {ind.percentile === null ? "—" : `${fmtPlain(ind.percentile, 0)}%`}
         </span>
-        <Sparkline data={ind.spark} width={92} height={28} color={ind.zscore !== null && ind.zscore > 0 ? "var(--red)" : "var(--teal)"} />
+        <Sparkline data={ind.spark} width={64} height={18} color={ind.zscore !== null && ind.zscore > 0 ? "var(--red)" : "var(--teal)"} />
       </div>
     </a>
   );
@@ -62,16 +52,15 @@ export default function DomainPage({ domainId }: Props) {
     const domain = domains.find((d) => d.id === domainId);
     if (!domain) return null;
     const indicators = data.indicators.filter((i) => i.domain === domainId);
-    const groups = ROLE_ORDER.map((role) => ({
-      role,
-      items: indicators.filter((i) => i.role === role),
-    })).filter((g) => g.items.length);
+    const ordered = [...indicators].sort(
+      (a, b) => ROLE_ORDER.indexOf((a.role ?? "state") as RoleKey) - ROLE_ORDER.indexOf((b.role ?? "state") as RoleKey),
+    );
     const primary = domain.primary
       .map((id) => indicators.find((i) => i.id === id))
       .filter((i): i is Indicator => Boolean(i));
     const signals = research.signals.filter((s) => s.domain === domainId);
     const assetIds = [...new Set(signals.flatMap((s) => s.primaryAssets))].filter((id) => research.assetStats[id]);
-    return { domain, domains, indicators, groups, primary, signals, assetIds };
+    return { domain, domains, indicators, ordered, primary, signals, assetIds };
   }, [data, research, domainId]);
 
   if (loading || rLoading) return <StateBox loading />;
@@ -79,7 +68,8 @@ export default function DomainPage({ domainId }: Props) {
     return <StateBox error={error ?? rError ?? "未找到该研究域"} />;
   }
 
-  const { domain, domains, indicators, groups, primary, signals, assetIds } = view;
+  const { domain, domains, indicators, ordered, primary, signals, assetIds } = view;
+  const activeCount = signals.filter((s) => s.claim.status === "active").length;
   const assetName = (id: string) => {
     const a = assets?.assets.find((x) => x.id === id);
     return a ? (zh ? a.name : a.nameEn) : id;
@@ -89,9 +79,26 @@ export default function DomainPage({ domainId }: Props) {
     <>
       <section className="page-hero">
         <div className="container">
-          <span className="eyebrow">{zh ? "研究域" : "RESEARCH DOMAIN"}</span>
-          <h1>{zh ? domain.name : domain.nameEn}</h1>
-          <p className="lead">{domain.description}</p>
+          <div className="page-hero-grid">
+            <div>
+              <h1>{zh ? domain.name : domain.nameEn}</h1>
+              <p className="lead">{zh ? domain.description : domain.descriptionEn ?? domain.tagline}</p>
+            </div>
+            <div className="page-hero-stats">
+              <div className="ph-stat">
+                <b>{indicators.length}</b>
+                <span>{zh ? "指标" : "indicators"}</span>
+              </div>
+              <div className="ph-stat">
+                <b>{signals.length}</b>
+                <span>{zh ? "信号" : "signals"}</span>
+              </div>
+              <div className="ph-stat">
+                <b>{activeCount}</b>
+                <span>{zh ? "有效判断" : "active"}</span>
+              </div>
+            </div>
+          </div>
           <div className="domain-switch">
             {domains.map((d) => (
               <a key={d.id} href={`/domains/${d.id}`} className={d.id === domain.id ? "active" : ""}>
@@ -100,53 +107,15 @@ export default function DomainPage({ domainId }: Props) {
               </a>
             ))}
           </div>
-          <div className="hero-kpis" style={{ marginTop: 18 }}>
-            <div className="hero-kpi">
-              <b>{indicators.length}</b>
-              <span>{zh ? "指标" : "indicators"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{signals.length}</b>
-              <span>{zh ? "信号" : "signals"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{signals.filter((s) => s.claim.status === "active").length}</b>
-              <span>{zh ? "有效判断" : "active claims"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{primary.length}</b>
-              <span>{zh ? "主读指标" : "primary readings"}</span>
-            </div>
-          </div>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "本域要回答" : "QUESTIONS"}</span>
-              <h2>{zh ? "研究问题" : "Research questions"}</h2>
-            </div>
-          </div>
-          <div className="mapping-grid">
-            {domain.questions.map((q, i) => (
-              <div className="mapping-cell" key={i}>
-                <div className="m-label">Q{i + 1}</div>
-                <div style={{ marginTop: 4, fontSize: 13, lineHeight: 1.6 }}>{q}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "主读指标" : "PRIMARY READINGS"}</span>
-              <h2>{zh ? "先看这四个读数" : "Start with these readings"}</h2>
-              <p className="sub">{zh ? "点击卡片查看口径、公式与完整历史。" : "Click a card for definitions, formulas and full history."}</p>
+            <div className="sh-main">
+              <h2>{zh ? "主读指标" : "Key readings"}</h2>
+              <span className="sh-note">{zh ? "点击卡片查看口径、公式与完整历史" : "Click a card for definitions, formulas and full history"}</span>
             </div>
           </div>
           <div className="indicator-card-grid">
@@ -161,14 +130,13 @@ export default function DomainPage({ domainId }: Props) {
         <section className="section">
           <div className="container">
             <div className="section-head">
-              <div>
-                <span className="eyebrow">{zh ? "信号与资产证据" : "SIGNAL EVIDENCE"}</span>
-                <h2>{zh ? "本域信号当前判断" : "Current claims from this domain"}</h2>
-                <p className="sub">
+              <div className="sh-main">
+                <h2>{zh ? "信号" : "Signals"}</h2>
+                <span className="sh-note">
                   {zh
-                    ? "条件收益为信号当前状态下、主资产在声明的持有期内的中位收益；基线为同一样本期的无条件中位收益。"
-                    : "Conditional returns are the median for the current state and primary asset at the stated horizon; the baseline is the unconditional median over the same months."}
-                </p>
+                    ? `条件中位收益 vs 同一样本期无条件基线；样本少于 ${research.meta.minSamples} 个不出具结论`
+                    : `Conditional median vs same-sample baseline; fewer than ${research.meta.minSamples} samples yields no call`}
+                </span>
               </div>
               <a className="section-link" href="/mapping">
                 {zh ? "资产映射 →" : "Asset mapping →"}
@@ -200,9 +168,7 @@ export default function DomainPage({ domainId }: Props) {
                           </td>
                           <td>
                             {s.current ? (
-                              <span className={toneClass(s.current.tone)}>
-                                {zh ? s.current.stateLabel : s.current.stateLabelEn}
-                              </span>
+                              <span className={toneClass(s.current.tone)}>{zh ? s.current.stateLabel : s.current.stateLabelEn}</span>
                             ) : (
                               "—"
                             )}
@@ -232,65 +198,63 @@ export default function DomainPage({ domainId }: Props) {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "指标清单" : "INDICATOR SET"}</span>
-              <h2>{zh ? "按角色分组的全部指标" : "All indicators grouped by role"}</h2>
-              <p className="sub">
+            <div className="sh-main">
+              <h2>{zh ? "全部指标" : "All indicators"}</h2>
+              <span className="sh-note">
                 {zh
-                  ? "状态 = 现在在哪；驱动 = 为什么变化；验证 = 交叉核对；资产信号 = 直接进入回测与记分卡。"
-                  : "State locates the present; drivers explain change; validation cross-checks; asset signals enter backtests and the scorecard."}
-              </p>
+                  ? "角色：状态 / 驱动 / 验证 / 资产信号"
+                  : "Roles: state / driver / validation / asset signal"}
+              </span>
+            </div>
+            <a className="section-link" href={`/indicators?domain=${domain.id}`}>
+              {zh ? "指标字典 →" : "Data dictionary →"}
+            </a>
+          </div>
+          <div className="panel">
+            <div className="panel-body matrix-scroll">
+              <table className="metric-table">
+                <thead>
+                  <tr>
+                    <th>{zh ? "指标" : "Indicator"}</th>
+                    <th>{zh ? "角色" : "Role"}</th>
+                    <th>{zh ? "最新值" : "Latest"}</th>
+                    <th>{zh ? "日期" : "Date"}</th>
+                    <th>{zh ? "较上期" : "Δ prev"}</th>
+                    <th>Z</th>
+                    <th>{zh ? "分位" : "Pct"}</th>
+                    <th>{zh ? "状态" : "Flag"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ordered.map((ind) => {
+                    const chg = changeView(ind, lang);
+                    return (
+                      <tr key={ind.id}>
+                        <td>
+                          <a href={`/indicators/${ind.id}`}>{indName(ind, lang)}</a>
+                        </td>
+                        <td>
+                          <span className="tag tag-neutral">{zh ? ind.roleLabel : ind.roleLabelEn}</span>
+                        </td>
+                        <td>{valueWithUnit(ind, ind.latest, lang)}</td>
+                        <td>{fmtDate(ind.latestDate, ind.frequency)}</td>
+                        <td className={chg.dir === "up" ? "up" : chg.dir === "down" ? "down" : "flat"}>{chg.text}</td>
+                        <td>{ind.zscore === null ? "—" : fmtPlain(ind.zscore, 2)}</td>
+                        <td>{ind.percentile === null ? "—" : `${fmtPlain(ind.percentile, 0)}%`}</td>
+                        <td>
+                          {ind.stale ? (
+                            <span className="tag tag-stale">{zh ? "滞后" : "Stale"}</span>
+                          ) : (
+                            <span className="tag tag-live">{zh ? "正常" : "Live"}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
-          {groups.map((g) => (
-            <div className="role-group" key={g.role}>
-              <div className="role-title">
-                <span>{zh ? ROLE_NAMES[g.role].zh : ROLE_NAMES[g.role].en}</span>
-                <span>· {zh ? ROLE_NAMES[g.role].hint : g.role}</span>
-              </div>
-              <div className="panel">
-                <div className="panel-body matrix-scroll">
-                  <table className="metric-table">
-                    <thead>
-                      <tr>
-                        <th>{zh ? "指标" : "Indicator"}</th>
-                        <th>{zh ? "最新值" : "Latest"}</th>
-                        <th>{zh ? "日期" : "Date"}</th>
-                        <th>{zh ? "较上期" : "Δ prev"}</th>
-                        <th>Z</th>
-                        <th>{zh ? "分位" : "Pct"}</th>
-                        <th>{zh ? "状态" : "Flag"}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {g.items.map((ind) => {
-                        const chg = changeView(ind, lang);
-                        return (
-                          <tr key={ind.id}>
-                            <td>
-                              <a href={`/indicators/${ind.id}`}>{indName(ind, lang)}</a>
-                            </td>
-                            <td>{valueWithUnit(ind, ind.latest, lang)}</td>
-                            <td>{fmtDate(ind.latestDate, ind.frequency)}</td>
-                            <td className={chg.dir === "up" ? "up" : chg.dir === "down" ? "down" : "flat"}>{chg.text}</td>
-                            <td>{ind.zscore === null ? "—" : fmtPlain(ind.zscore, 2)}</td>
-                            <td>{ind.percentile === null ? "—" : `${fmtPlain(ind.percentile, 0)}%`}</td>
-                            <td>
-                              {ind.stale ? (
-                                <span className="tag tag-stale">{zh ? "滞后" : "Stale"}</span>
-                              ) : (
-                                <span className="tag tag-live">{zh ? "正常" : "Live"}</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
 
@@ -298,9 +262,9 @@ export default function DomainPage({ domainId }: Props) {
         <section className="section">
           <div className="container">
             <div className="section-head">
-              <div>
-                <span className="eyebrow">{zh ? "相关资产" : "RELATED ASSETS"}</span>
-                <h2>{zh ? "本域信号覆盖的资产表现" : "Asset performance covered by this domain"}</h2>
+              <div className="sh-main">
+                <h2>{zh ? "相关资产" : "Related assets"}</h2>
+                <span className="sh-note">{zh ? "本域信号覆盖的资产，区间自 2018 年起" : "Assets covered by this domain's signals, since 2018"}</span>
               </div>
               <a className="section-link" href="/mapping">
                 {zh ? "完整矩阵 →" : "Full matrix →"}

@@ -161,12 +161,11 @@ export default function AssetMapping() {
         <div className="container">
           <div className="page-hero-grid">
             <div>
-              <span className="eyebrow">{zh ? "资产映射" : "ASSET MAPPING"}</span>
-              <h1>{zh ? "信号到资产的条件收益" : "From signals to conditional asset returns"}</h1>
+              <h1>{zh ? "信号与资产收益" : "Signals and asset returns"}</h1>
               <p className="lead">
                 {zh
-                  ? "把每个宏观信号的历史状态与 A 股宽基/风格、十年国债 ETF、黄金 ETF、商品与离岸人民币的前瞻收益对齐。所有收益按非重叠抽样计算，入场为信号月末后的下一交易日收盘；宏观信号统一滞后 1 个月。"
-                  : "Each macro signal state is aligned with forward returns on A-share indices/styles, the 10Y CGB ETF, gold ETF, commodities and USD/CNH. Samples are non-overlapping; entry is the next close after month-end; macro signals are lagged one month."}
+                  ? "条件收益为信号状态出现后持有 N 个月的中位收益，与同一样本期无条件中位数比较。宏观信号滞后 1 个月，按非重叠抽样，入场为月末次一交易日收盘。"
+                  : "Conditional returns are the median return over N months after a signal state, compared with the same-sample unconditional median. Macro signals are lagged one month; samples are non-overlapping; entry is the next close after month-end."}
               </p>
             </div>
             <div className="page-hero-stats">
@@ -190,11 +189,7 @@ export default function AssetMapping() {
       <section className="section">
         <div className="container">
           <div className="panel">
-            <div className="panel-head">
-              <h3>{zh ? "选择视图" : "View controls"}</h3>
-              <span className="hint">{zh ? "点击矩阵行或单元格可联动下方明细" : "Click matrix rows/cells to update the detail panel"}</span>
-            </div>
-            <div className="panel-body" style={{ display: "grid", gap: 12 }}>
+            <div className="panel-body" style={{ display: "grid", gap: 6 }}>
               <div className="control-row">
                 <span className="control-label">{zh ? "持有期" : "Horizon"}</span>
                 {research.meta.horizons.map((h) => (
@@ -244,7 +239,7 @@ export default function AssetMapping() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section section-tight">
         <div className="container">
           <div className="two-col">
             <article className="panel">
@@ -259,7 +254,7 @@ export default function AssetMapping() {
                 )}
               </div>
               <div className="panel-body">
-                <p className="claim-text" style={{ marginBottom: 12 }}>{signal.claim.text}</p>
+                <p className="claim-text" style={{ marginBottom: 8 }}>{signal.claim.text}</p>
                 <div className="matrix-scroll">
                   <table className="metric-table">
                     <thead>
@@ -314,17 +309,17 @@ export default function AssetMapping() {
                     </tbody>
                   </table>
                 </div>
-                <p className="chart-note" style={{ marginTop: 10 }}>
+                <p className="chart-note" style={{ marginTop: 8, padding: 0 }}>
                   {zh
-                    ? `当前状态：${signal.current?.stateLabel ?? "—"}；该状态下条件中位收益 ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"}，基线 ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}。样本不足 ${research.meta.minSamples} 个不出具结论。`
-                    : `Current state: ${signal.current?.stateLabelEn ?? "—"}; conditional median ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"} vs baseline ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}. Fewer than ${research.meta.minSamples} samples yields no call.`}
+                    ? `当前状态：${signal.current?.stateLabel ?? "—"}；条件中位 ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"}%，基线 ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}%。样本少于 ${research.meta.minSamples} 个不出具结论。`
+                    : `Current state: ${signal.current?.stateLabelEn ?? "—"}; conditional median ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"}% vs baseline ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}%. Fewer than ${research.meta.minSamples} samples yields no call.`}
                 </p>
               </div>
             </article>
 
             <article className="panel chart-card">
               <div className="panel-head">
-                <h3>{zh ? "各状态条件中位收益 vs 基线" : "Conditional median by state vs baseline"}</h3>
+                <h3>{zh ? "各状态中位收益" : "Median return by state"}</h3>
               </div>
               <div className="panel-body">
                 {barOption ? <EChart option={barOption} height={260} ariaLabel={zh ? "条件收益柱状图" : "Conditional return bars"} /> : <p className="muted">{zh ? "暂无数据" : "No data"}</p>}
@@ -334,7 +329,7 @@ export default function AssetMapping() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section section-tight">
         <div className="container">
           <div className="panel">
             <div className="panel-head">
@@ -386,23 +381,23 @@ export default function AssetMapping() {
                 </tbody>
               </table>
             </div>
-            <div className="panel-body" style={{ paddingTop: 0 }}>
-              <p className="chart-note">
+            <div className="panel-body" style={{ paddingTop: 6 }}>
+              <p className="chart-note" style={{ padding: 0 }}>
                 {zh
-                  ? "矩阵每格为“该信号当前状态下”的条件指标；条件样本不足 10 个显示为 —。红色表示高于基线/胜率高于 50%，绿色表示低于基线。点击行切换信号，点击单元格同时切换资产。"
-                  : "Each cell is the conditional metric for the signal's current state; cells with fewer than 10 samples show —. Red is above baseline / win rate above 50%, green below."}
+                  ? `每格为该信号当前状态下的条件指标，样本少于 ${research.meta.minSamples} 个显示 —；红色高于基线（胜率高于 50%），绿色低于。点击行切换信号，点击单元格同时切换资产。`
+                  : `Each cell is the conditional metric for the signal's current state; fewer than ${research.meta.minSamples} samples shows —. Red is above baseline / win rate above 50%, green below. Click a row to switch signal, a cell to switch asset too.`}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section section-tight">
         <div className="container">
           <div className="two-col">
             <article className="panel chart-card">
               <div className="panel-head">
-                <h3>{zh ? "事件研究：状态切换后 [-5, +60] 交易日" : "Event study: [-5, +60] trading days around state switches"}</h3>
+                <h3>{zh ? "状态切换后 [-5, +60] 交易日" : "Event study: [-5, +60] trading days"}</h3>
                 <span className="hint">{zh ? signal.name : signal.nameEn} · {assetName(assetId)}</span>
               </div>
               <div className="panel-body">
@@ -451,11 +446,11 @@ export default function AssetMapping() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section section-tight">
         <div className="container">
           <div className="callout">
             <strong>{zh ? "方法说明：" : "Method notes: "}</strong>
-            <ul style={{ marginTop: 6, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.8 }}>
+            <ul style={{ marginTop: 4, paddingLeft: 18, fontSize: 11.5, lineHeight: 1.65 }}>
               {research.meta.notes.map((n, i) => (
                 <li key={i}>{n}</li>
               ))}

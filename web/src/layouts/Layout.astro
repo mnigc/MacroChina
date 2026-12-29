@@ -17,13 +17,13 @@ interface Props {
 const {
   title,
   titleEn,
-  description = "MacroChina 中国宏观研究终端：按六个研究域组织指标，提供自研合成、可证伪信号契约、资产映射回测与 claim 台账。",
-  descriptionEn = "MacroChina — a China macro research terminal organised around six research domains, with proprietary composites, falsifiable signal contracts, asset-mapping backtests and a claim ledger.",
+  description = "MacroChina 中国宏观研究终端：50 个指标按六个研究域组织，12 个信号映射到 A 股、国债、黄金、商品与汇率，逐月记录判断并在到期时结算。",
+  descriptionEn = "MacroChina — China macro research terminal: 50 indicators in six research domains, 12 signals mapped to A-share indices, CGBs, gold, commodities and FX, with a monthly claim ledger.",
   active = "",
   showTicker = true,
   showStations = true,
 } = Astro.props;
-const fullTitle = title === "总览" ? "MacroChina · 中国宏观经济研判平台" : `${title} · MacroChina`;
+const fullTitle = title === "总览" ? "MacroChina · 中国宏观研究终端" : `${title} · MacroChina`;
 const fullTitleEn = titleEn ? (titleEn === "Overview" ? "MacroChina · China Macro Research Terminal" : `${titleEn} · MacroChina`) : "MacroChina · China Macro Research Terminal";
 ---
 

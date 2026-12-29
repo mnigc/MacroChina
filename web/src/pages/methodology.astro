@@ -27,7 +27,7 @@ const domainDefs = domains.map((d) => ({
   color: d.color,
   count: dataset?.indicators.filter((i) => i.domain === d.id).length ?? 0,
   desc: d.description,
-  descEn: d.tagline,
+  descEn: d.descriptionEn ?? d.tagline,
 }));
 
 const factorWeights = weights
@@ -81,11 +81,9 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
       <div class="page-hero">
         <div class="page-hero-grid">
           <div>
-            <div class="eyebrow">Methodology · 方法论与数据口径</div>
-            <h1>研究域组织，信号契约，<br />资产映射，每一步都可复核</h1>
+            <h1>方法论与数据口径</h1>
             <p class="lead">
-              MacroChina 不用黑箱：每个指标都能追溯到公开来源与原始口径，每个合成分数都写明了输入、权重、标准化窗口与缺失处理规则；
-              每个信号都固定了状态阈值、持有期与失效条件，并用非重叠回测与 claim 台账接受检验。这份文档同时是数据字典、模型说明书、回测规则与约束清单。
+              本页列出指标来源与发布时点、合成分数的输入与权重、信号的状态阈值、持有期与失效条件，以及回测与台账的结算规则。
             </p>
           </div>
           <div class="page-hero-stats">
@@ -111,8 +109,8 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
         <div class="prose">
           <h2 id="tiers">一、研究域与指标角色</h2>
           <p>
-            中国宏观数据的特点是<strong>官方口径权威但滞后、市场数据高频但噪声大</strong>。比“数据来自哪里”更重要的是“研究者要回答什么问题”，因此 MacroChina 不再把指标分成“特色 / 特别 / 特殊”三层，
-            而是按研究问题重组为 {domains.length || 6} 个研究域；每个指标同时绑定一个<strong>研究域</strong>与一个<strong>角色</strong>：状态（现在在哪）、驱动（为什么变化）、验证（交叉核对）、资产信号（直接进入回测）。
+            指标按研究问题分为 {domains.length || 6} 个研究域，每个指标同时绑定一个<strong>研究域</strong>与一个<strong>角色</strong>：状态（当前水平）、驱动（变化来源）、验证（交叉核对）、资产信号（进入回测）。
+            原有的“特色 / 特别 / 特殊”分级只作为历史字段保留，不再用于导航或筛选。
           </p>
           <div class="method-cards">
             {
@@ -129,10 +127,6 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             所有指标共享同一套元数据字段：<code>domain</code>、<code>role</code>、<code>category</code>、<code>frequency</code>、<code>unit</code>、<code>source</code>、<code>methodology</code>，
             合成指标额外有 <code>inputs</code> 与 <code>formula</code>。原有的 <code>tier</code> 字段仅作为历史兼容元数据保留，不再作为主导航、首页或指标字典的筛选维度。
           </p>
-          <div class="callout teal">
-            <strong>为什么重组：</strong>“特色 / 特别 / 特殊”只是来源与加工方式的标签，不能帮助判断经济处于什么位置、该看哪些资产。按研究域组织后，同一页就能看到状态、驱动、验证与资产信号，以及它们对应的自研合成与可证伪证据。
-          </div>
-
           <h2 id="model">二、五因子周期模型</h2>
           <p>
             模型把指标归入五个因子，每个因子内部按权重合成一个 <strong>Z 分数</strong>，再映射到 0—100 的分数；综合景气由四个因子加权得到。
@@ -286,7 +280,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
 
           <h2 id="mapping">六、资产映射、回测与信号记分卡</h2>
           <p>
-            只有读数与打分，结论不可证伪。平台把 12 个信号接到 11 类可投资/可交易资产上，用同一套时点正确、非重叠抽样的回测框架计算前瞻收益，并把每个判断写入 claim 台账。
+            12 个信号映射到 11 类资产，按同一套时点正确、非重叠抽样的规则计算前瞻收益；每个信号的状态规则、持有期与失效条件固定，当前判断每月写入台账并在到期时结算。
           </p>
           <h3>资产与持有期</h3>
           <ul>
@@ -342,11 +336,9 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
       <div class="page-hero">
         <div class="page-hero-grid">
           <div>
-            <div class="eyebrow">Methodology · Definitions & data</div>
-            <h1>Research domains, signal contracts,<br />asset mapping — every step auditable</h1>
+            <h1>Methodology and definitions</h1>
             <p class="lead">
-              No black box: every indicator traces back to a public source and its original definition, and every composite states its inputs, weights,
-              normalization window and missing-data rules. Every signal fixes its thresholds, horizon and falsifier, and faces non-overlapping backtests and a claim ledger.
+              Sources and release timing for each indicator, inputs, weights and normalization for composites, state thresholds, horizons and falsifiers for each signal, and the rules used for backtests and ledger settlement.
             </p>
           </div>
           <div class="page-hero-stats">
@@ -372,8 +364,8 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
         <div class="prose">
           <h2 id="tiers">1. Research domains and indicator roles</h2>
           <p>
-            Chinese macro data is <strong>authoritative but slow in official form, and high-frequency but noisy in market form</strong>. More important than where data comes from is what question a researcher is trying to answer, so MacroChina no longer sorts indicators into “featured / special / synthetic” tiers.
-            It groups them into {domains.length || 6} research domains; each indicator carries one <strong>domain</strong> and one <strong>role</strong>: state (where we are), driver (why it changes), validation (cross-check) or asset signal (enters backtests).
+            Indicators are grouped into {domains.length || 6} research domains; each carries one <strong>domain</strong> and one <strong>role</strong>: state (current level), driver (source of change), validation (cross-check) or asset signal (enters backtests).
+            The former featured / special / synthetic tiers remain only as a legacy field and no longer drive navigation or filters.
           </p>
           <div class="method-cards">
             {
@@ -390,10 +382,6 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             All indicators share one metadata schema: <code>domain</code>, <code>role</code>, <code>category</code>, <code>frequency</code>, <code>unit</code>, <code>source</code>, <code>methodology</code>,
             with <code>inputs</code> and <code>formula</code> added for composites. The legacy <code>tier</code> field is kept only for compatibility and no longer drives navigation or filters.
           </p>
-          <div class="callout teal">
-            <strong>Why reorganise:</strong> “featured / special / synthetic” describes provenance, not the research question. Organised by domain, one page shows state, drivers, validation and asset signals together with proprietary composites and falsifiable evidence.
-          </div>
-
           <h2 id="model">2. Five-factor cycle model</h2>
           <p>
             Indicators are grouped into five factors; within each factor weighted component <strong>Z-scores</strong> are combined and mapped to a 0–100 score, and the composite is a weighted average of four factors.
@@ -547,7 +535,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
 
           <h2 id="mapping">6. Asset mapping, backtests and scorecard</h2>
           <p>
-            Readings and scores alone are not falsifiable. The platform maps 12 signals to 11 investable/tradable assets, computes forward returns with a point-in-time, non-overlapping framework, and records every call in a claim ledger.
+            Twelve signals map to eleven assets, with forward returns computed under the same point-in-time, non-overlapping rules; each signal fixes its state rule, horizon and falsifier, and the current claim is written to the ledger monthly and settled on maturity.
           </p>
           <h3>Assets and horizons</h3>
           <ul>

@@ -39,12 +39,11 @@ export default function Scorecard() {
         <div className="container">
           <div className="page-hero-grid">
             <div>
-              <span className="eyebrow">{zh ? "信号记分卡" : "SIGNAL SCORECARD"}</span>
-              <h1>{zh ? "可证伪的信号契约与台账" : "Falsifiable signal contracts and ledger"}</h1>
+              <h1>{zh ? "信号契约与台账" : "Signal contracts and ledger"}</h1>
               <p className="lead">
                 {zh
-                  ? "每个信号都固定了指标、状态阈值、发布滞后、持有期、主资产与失效条件。每月同步把当时有效的判断写入台账，到期后按资产实际收益与同一样本期基线中位数自动结算，事后不可改写。"
-                  : "Each signal fixes its indicator, thresholds, publication lag, horizon, primary asset and falsifier. Every sync records active claims in the ledger and settles them on maturity against realised returns and the same-sample baseline median."}
+                  ? "每个信号固定指标、状态阈值、发布滞后、持有期、主资产与失效条件。每月同步写入当前判断，到期按实际收益与同一样本期基线中位数结算，已写入的条目不再修改。"
+                  : "Each signal fixes its indicator, thresholds, publication lag, horizon, primary asset and falsifier. Every sync records the current claim; on maturity it is settled against realised returns and the same-sample baseline median."}
               </p>
             </div>
             <div className="page-hero-stats">
@@ -57,8 +56,8 @@ export default function Scorecard() {
                 <span>{zh ? "有效判断" : "active"}</span>
               </div>
               <div className="ph-stat">
-                <b>{hits.rate === null ? "—" : `${hits.rate.toFixed(0)}%`}</b>
-                <span>{zh ? `命中率（${hits.n} 条）` : `hit rate (${hits.n})`}</span>
+                <b>{hits.n ? `${hits.hits}/${hits.n}` : "—"}</b>
+                <span>{zh ? "台账命中（已结算）" : "ledger hits (resolved)"}</span>
               </div>
             </div>
           </div>
@@ -68,18 +67,17 @@ export default function Scorecard() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "信号契约" : "CONTRACTS"}</span>
-              <h2>{zh ? "当前判断、证据与失效条件" : "Current claims, evidence and falsifiers"}</h2>
-              <p className="sub">
+            <div className="sh-main">
+              <h2>{zh ? "信号契约" : "Contracts"}</h2>
+              <span className="sh-note">
                 {zh
-                  ? `样本数少于 ${research.meta.minSamples} 个的信号不出具结论，仅标注“样本不足”。条件收益均为相对同一样本期无条件基线。`
-                  : `Signals with fewer than ${research.meta.minSamples} samples issue no call. Conditional returns are relative to the same-sample unconditional baseline.`}
-              </p>
+                  ? `样本少于 ${research.meta.minSamples} 个不出具结论；条件收益相对同一样本期无条件基线`
+                  : `Fewer than ${research.meta.minSamples} samples yields no call; conditional returns are relative to the same-sample baseline`}
+              </span>
             </div>
           </div>
 
-          <div style={{ display: "grid", gap: 14 }}>
+          <div style={{ display: "grid", gap: 8 }}>
             {research.signals.map((s) => {
               const ev = s.claim.evidence;
               return (
@@ -100,7 +98,7 @@ export default function Scorecard() {
                   </div>
                   <div className="panel-body">
                     <p className="claim-text">{s.claim.text}</p>
-                    <div className="mapping-grid" style={{ marginTop: 12 }}>
+                    <div className="mapping-grid" style={{ marginTop: 8 }}>
                       <div className="mapping-cell">
                         <div className="m-label">{zh ? "条件中位" : "Cond. median"}</div>
                         <div className={`m-val ${directionClass(ev?.median ?? null)}`}>{ev ? fmtSigned(ev.median, 2) : "—"}</div>
@@ -122,11 +120,11 @@ export default function Scorecard() {
                         <div className="m-sub">{s.claim.status === "active" ? (zh ? "达到样本门槛" : "Testable") : zh ? "样本不足" : "Thin sample"}</div>
                       </div>
                     </div>
-                    <div className="callout" style={{ marginTop: 12 }}>
+                    <div className="callout" style={{ marginTop: 8 }}>
                       <strong>{zh ? "失效条件：" : "Falsifier: "}</strong>
                       {s.claim.falsifier}
                     </div>
-                    <div style={{ marginTop: 10, display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
+                    <div style={{ marginTop: 8, display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11.5 }}>
                       <a href={`/mapping?signal=${s.id}`}>{zh ? "在资产映射中查看该信号 →" : "Open in asset mapping →"}</a>
                       <a href={`/indicators/${s.indicator}`}>{zh ? "查看底层指标口径 →" : "Underlying indicator →"}</a>
                       <span className="muted">
@@ -144,14 +142,13 @@ export default function Scorecard() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "CLAIM 台账" : "CLAIM LEDGER"}</span>
-              <h2>{zh ? "已记录判断与到期结算" : "Recorded claims and maturity settlement"}</h2>
-              <p className="sub">
+            <div className="sh-main">
+              <h2>{zh ? "台账" : "Ledger"}</h2>
+              <span className="sh-note">
                 {zh
-                  ? `共 ${research.ledger.length} 条，已结算 ${resolved.length} 条；已结算条目平均超额 ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}。`
-                  : `${research.ledger.length} entries, ${resolved.length} resolved; average excess on resolved claims ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}.`}
-              </p>
+                  ? `共 ${research.ledger.length} 条，已结算 ${resolved.length} 条，已结算平均超额 ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`
+                  : `${research.ledger.length} entries, ${resolved.length} resolved, average excess ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`}
+              </span>
             </div>
           </div>
           <div className="panel">
@@ -200,11 +197,11 @@ export default function Scorecard() {
               </table>
             </div>
           </div>
-          <div className="callout" style={{ marginTop: 14 }}>
-            <strong>{zh ? "台账规则：" : "Ledger rules: "}</strong>
+          <div className="callout" style={{ marginTop: 8 }}>
+            <strong>{zh ? "结算规则：" : "Settlement: "}</strong>
             {zh
-              ? "判断方向以“条件中位收益是否高于同一样本期无条件基线中位数”定义；到期时若实际收益高于基线中位数则命中（方向为负则相反）。台账保存在 data/claim-ledger.json，随代码一起版本化。"
-              : "Direction is whether the conditional median beats the same-sample unconditional baseline median; on maturity a claim hits if the realised return is above the baseline median (reversed for negative direction). Stored in data/claim-ledger.json and versioned with the code."}
+              ? "方向为正时，到期实际收益高于基线中位数记为命中，方向为负相反。台账保存在 data/claim-ledger.json，随代码版本化。"
+              : "For a positive direction a claim hits when the realised return exceeds the baseline median, reversed for a negative direction. Stored in data/claim-ledger.json and versioned with the code."}
           </div>
         </div>
       </section>

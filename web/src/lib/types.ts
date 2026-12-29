@@ -250,7 +250,7 @@ export interface DomainDef {
   color: string;
   tagline: string;
   description: string;
-  questions: string[];
+  descriptionEn?: string;
   primary: string[];
   signals: string[];
 }

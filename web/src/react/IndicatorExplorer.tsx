@@ -142,15 +142,18 @@ export default function IndicatorExplorer() {
       <div className="page-hero" style={{ borderBottom: 0, paddingBottom: 0 }}>
         <div className="page-hero-grid">
           <div>
-            <span className="eyebrow">Data Dictionary</span>
             <h1>{zh ? "指标字典" : "Data Dictionary"}</h1>
             <p className="lead">
               {zh
-                ? `${view.total} 个指标的完整口径、来源与历史。按研究域、类别、频率与关键词筛选；点击任意一行查看历史走势、计算公式、数据来源与相关指标。主导航按研究域组织，本页是底层数据字典。`
-                : `${view.total} indicators with definitions, sources and history. Filter by research domain, category, frequency or keyword; click any row for history, formulas, sources and related series.`}
+                ? `${view.total} 个指标的口径、来源与历史。按研究域、类别、频率或关键词筛选，点击任意一行查看走势、公式与来源。`
+                : `${view.total} indicators with definitions, sources and history. Filter by domain, category, frequency or keyword; click a row for history, formulas and sources.`}
             </p>
           </div>
           <div className="page-hero-stats">
+            <div className="ph-stat">
+              <b>{view.total}</b>
+              <span>{zh ? "指标" : "Indicators"}</span>
+            </div>
             <div className="ph-stat">
               <b>{view.domains.length}</b>
               <span>{zh ? "研究域" : "Domains"}</span>
@@ -158,10 +161,6 @@ export default function IndicatorExplorer() {
             <div className="ph-stat">
               <b>{view.cats.length}</b>
               <span>{zh ? "类别" : "Categories"}</span>
-            </div>
-            <div className="ph-stat">
-              <b>{data.meta.research?.signalCount ?? 12}</b>
-              <span>{zh ? "信号契约" : "Signals"}</span>
             </div>
           </div>
         </div>
@@ -324,7 +323,7 @@ export default function IndicatorExplorer() {
                       </div>
                     </td>
                     <td className="cell-spark">
-                      <Sparkline data={ind.spark} color={color} width={92} height={28} />
+                      <Sparkline data={ind.spark} color={color} width={72} height={22} />
                     </td>
                     <td>
                       <span className="cell-date">{fmtDate(ind.latestDate, ind.frequency)}</span>
@@ -345,10 +344,10 @@ export default function IndicatorExplorer() {
         )}
       </div>
 
-      <p className="muted" style={{ fontSize: 11.5, marginTop: 12 }}>
+      <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
         {zh
-          ? "说明：“5年分位”指最新值在近 5 年（日频为 1250 个交易日、月频为 60 个月、季频为 20 个季度）样本中的百分位；“最新变化”按指标口径显示同比、百分点、点数或环比。"
-          : "Note: “5Y pct” is the percentile of the latest reading within the past five years (1,250 trading days for daily, 60 months for monthly, 20 quarters for quarterly). “Change” shows YoY, percentage points, points or period-over-period change depending on the indicator's convention."}
+          ? "5年分位：最新值在近 5 年（日频 1250 个交易日、月频 60 个月、季频 20 个季度）中的百分位。最新变化按指标口径显示同比、百分点、点数或环比。"
+          : "5Y pct: percentile of the latest reading within the past five years (1,250 trading days for daily, 60 months for monthly, 20 quarters for quarterly)."}
       </p>
 
       {toast && <div className="toast">{toast}</div>}

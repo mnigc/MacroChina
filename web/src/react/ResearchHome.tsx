@@ -28,12 +28,10 @@ export default function ResearchHome() {
     if (!data || !research) return null;
     const domains = data.meta.domains ?? research.meta.domains;
     const cur = data.regime.current;
-    const resolved = research.ledger.filter((e) => e.resolved);
     const hits = hitRate(research.ledger);
     return {
       domains,
       cur,
-      resolved,
       hits,
       active: research.signals.filter((s) => s.claim.status === "active"),
       top: topSignals(research),
@@ -58,33 +56,32 @@ export default function ResearchHome() {
     <>
       <section className="research-hero">
         <div className="container">
-          <span className="eyebrow">MACROCHINA · RESEARCH TERMINAL</span>
-          <h1>{zh ? "从指标读数到可证伪的资产判断" : "From macro readings to falsifiable asset calls"}</h1>
-          <p className="lead">
-            {zh
-              ? "指标不再按“特色 / 特别 / 特殊”陈列，而是按研究问题重组为六个研究域；每个域给出自研合成指标、公开的信号契约与失效条件，并把信号接到 A 股、国债、黄金、商品与汇率上做时点正确的非重叠回测。"
-              : "Indicators are reorganised by research question into six domains. Each domain carries proprietary composites, public signal contracts with falsifiers, and point-in-time, non-overlapping backtests mapped to A-shares, CGBs, gold, commodities and FX."}
-          </p>
-          <div className="hero-kpis">
-            <div className="hero-kpi">
-              <b>{data.indicators.length}</b>
-              <span>{zh ? "指标（含 10 个新增自研口径）" : "indicators (10 new proprietary)"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{domains.length}</b>
-              <span>{zh ? "研究域，按问题而非层级组织" : "research domains"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{research.signals.length}</b>
-              <span>{zh ? "可证伪信号（含失效条件）" : "falsifiable signals"}</span>
-            </div>
-            <div className="hero-kpi">
-              <b>{hits.rate === null ? "—" : `${hits.rate.toFixed(0)}%`}</b>
-              <span>
+          <div className="page-hero-grid">
+            <div>
+              <h1>{zh ? "中国宏观研究终端" : "China macro research terminal"}</h1>
+              <p className="lead">
                 {zh
-                  ? `台账已结算 ${hits.n} 条（命中 ${hits.hits}）`
-                  : `${hits.n} resolved claims (${hits.hits} hits)`}
-              </span>
+                  ? `${data.indicators.length} 个指标按六个研究域组织，${research.signals.length} 个信号映射到 A 股、国债、黄金、商品与汇率；每月记录判断，到期按实际收益与基线中位数结算。`
+                  : `${data.indicators.length} indicators across six research domains; ${research.signals.length} signals mapped to A-share indices, CGBs, gold, commodities and FX. Claims are recorded monthly and settled against realised returns and the baseline median.`}
+              </p>
+            </div>
+            <div className="page-hero-stats">
+              <div className="ph-stat">
+                <b>{data.indicators.length}</b>
+                <span>{zh ? "指标" : "indicators"}</span>
+              </div>
+              <div className="ph-stat">
+                <b>{domains.length}</b>
+                <span>{zh ? "研究域" : "domains"}</span>
+              </div>
+              <div className="ph-stat">
+                <b>{research.signals.length}</b>
+                <span>{zh ? "信号" : "signals"}</span>
+              </div>
+              <div className="ph-stat">
+                <b>{hits.n ? `${hits.hits}/${hits.n}` : "—"}</b>
+                <span>{zh ? "台账命中（已结算）" : "ledger hits (resolved)"}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -93,17 +90,14 @@ export default function ResearchHome() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "当前判断" : "CURRENT VIEW"}</span>
-              <h2>{zh ? "周期位置与本月信号记分卡" : "Cycle position and this month's signal scorecard"}</h2>
-              <p className="sub">
-                {zh
-                  ? `月度评分截至 ${data.meta.asOfMonth}，行情截至 ${data.meta.asOfDate}。信号判断按发布滞后对齐，台账逐月记录、到期结算。`
-                  : `Monthly scores as of ${data.meta.asOfMonth}; market data as of ${data.meta.asOfDate}. Claims are lagged to publication and settled on maturity.`}
-              </p>
+            <div className="sh-main">
+              <h2>{zh ? "当前判断" : "Current view"}</h2>
+              <span className="sh-note">
+                {zh ? `月度数据 ${data.meta.asOfMonth} · 行情 ${data.meta.asOfDate}` : `Monthly data ${data.meta.asOfMonth} · Market ${data.meta.asOfDate}`}
+              </span>
             </div>
             <a className="section-link" href="/scorecard">
-              {zh ? "查看全部信号契约 →" : "All signal contracts →"}
+              {zh ? "信号契约 →" : "Signal contracts →"}
             </a>
           </div>
           <div className="two-col">
@@ -125,14 +119,14 @@ export default function ResearchHome() {
                     <div className="mapping-cell" key={key}>
                       <div className="m-label">{label}</div>
                       <div className="m-val">{score.toFixed(1)}</div>
-                      <div className="m-sub">{zh ? "得分（50 为均值）" : "score (50 = mean)"}</div>
+                      <div className="m-sub">{zh ? "50 为历史均值" : "50 = historical mean"}</div>
                     </div>
                   ))}
                 </div>
-                <p className="chart-note" style={{ marginTop: 12 }}>
+                <p className="chart-note" style={{ marginTop: 8, padding: 0 }}>
                   {zh
-                    ? "象限由增长动能与价格温度决定；信用、外部与政策流动性为辅助验证维度。历史回测中的象限信号额外滞后 1 个月才用于交易。"
-                    : "The quadrant is set by growth momentum and price pressure; credit, external and liquidity are cross-checks. Backtests lag the quadrant by one month before trading."}
+                    ? "象限由增长动能与价格温度决定，信用、外部与政策流动性为辅助维度；回测中滞后 1 个月。"
+                    : "Quadrant from growth momentum and price pressure; credit, external and liquidity are cross-checks. Backtests lag by one month."}
                 </p>
               </div>
             </article>
@@ -144,24 +138,31 @@ export default function ResearchHome() {
               </div>
               <div className="panel-body">
                 <div className="signal-list">
-                  {top.map((s) => (
-                    <div className="signal-row" key={s.id} style={{ gridTemplateColumns: "1fr" }}>
-                      <div>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                          <span className="signal-name">{zh ? s.name : s.nameEn}</span>
-                          {s.current && (
-                            <span className={toneClass(s.current.tone)}>
-                              {zh ? s.current.stateLabel : s.current.stateLabelEn}
+                  {top.map((s) => {
+                    const ev = s.claim.evidence;
+                    return (
+                      <div className="signal-row" key={s.id} style={{ gridTemplateColumns: "1fr" }}>
+                        <div>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                            <span className="signal-name">{zh ? s.name : s.nameEn}</span>
+                            {s.current && (
+                              <span className={toneClass(s.current.tone)}>
+                                {zh ? s.current.stateLabel : s.current.stateLabelEn}
+                              </span>
+                            )}
+                            <span className="claim-meta" style={{ marginLeft: "auto", marginTop: 0 }}>
+                              {s.claim.assetName} · {s.claim.horizonMonths}M
                             </span>
-                          )}
-                        </div>
-                        <div className="claim-text" style={{ marginTop: 4 }}>{s.claim.text}</div>
-                        <div className="claim-meta">
-                          {s.claim.assetName} · {s.claim.horizonMonths}M · {zh ? "样本" : "n"} {s.claim.evidence?.n} · t {s.claim.evidence?.t ?? "—"}
+                          </div>
+                          <div className="claim-meta">
+                            {zh ? "条件中位" : "Cond. median"} {ev ? fmtSigned(ev.median, 2) : "—"}% · {zh ? "基线" : "base"}{" "}
+                            {ev ? fmtSigned(ev.baselineMedian, 2) : "—"}% · {zh ? "胜率" : "win"}{" "}
+                            {ev ? `${fmtPlain(ev.winRate, 1)}%` : "—"} · n {ev?.n ?? "—"} · t {ev?.t ?? "—"}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {!top.length && <p className="muted">{zh ? "暂无达到样本门槛的有效判断。" : "No active claims yet."}</p>}
                 </div>
               </div>
@@ -173,17 +174,14 @@ export default function ResearchHome() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "研究域" : "RESEARCH DOMAINS"}</span>
-              <h2>{zh ? "按研究问题进入六个域" : "Enter six research domains"}</h2>
-              <p className="sub">
-                {zh
-                  ? "每个域包含状态、驱动、验证与资产信号四类指标，并给出对应的自研合成、信号契约与资产证据。"
-                  : "Each domain groups state, driver, validation and asset-signal indicators with composites, contracts and asset evidence."}
-              </p>
+            <div className="sh-main">
+              <h2>{zh ? "研究域" : "Research domains"}</h2>
+              <span className="sh-note">
+                {zh ? "域内指标按状态、驱动、验证、资产信号四类角色标注" : "Indicators carry one of four roles: state, driver, validation, asset signal"}
+              </span>
             </div>
             <a className="section-link" href="/domains">
-              {zh ? "研究域总览 →" : "All domains →"}
+              {zh ? "全部研究域 →" : "All domains →"}
             </a>
           </div>
           <div className="domain-grid">
@@ -197,101 +195,83 @@ export default function ResearchHome() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "资产映射" : "ASSET MAPPING"}</span>
-              <h2>{zh ? "信号 → 资产：条件收益与基线对比" : "Signals to assets: conditional returns vs baseline"}</h2>
-              <p className="sub">
-                {zh
-                  ? "每个信号、每类资产、每个持有期都给出无条件基线与条件分布；样本不足 10 个不出具结论。点击进入完整矩阵与事件研究。"
-                  : "Every signal, asset and horizon carries an unconditional baseline and conditional distribution; fewer than 10 samples yields no call."}
-              </p>
+            <div className="sh-main">
+              <h2>{zh ? "资产与台账" : "Assets and ledger"}</h2>
+              <span className="sh-note">
+                {zh ? `资产区间自 2018 年起；台账共 ${research.ledger.length} 条` : `Asset history since 2018; ${research.ledger.length} ledger entries`}
+              </span>
             </div>
-            <a className="section-link" href="/mapping">
-              {zh ? "打开资产映射 →" : "Open asset mapping →"}
-            </a>
           </div>
-          <div className="panel">
-            <div className="panel-body matrix-scroll">
-              <table className="metric-table">
-                <thead>
-                  <tr>
-                    <th>{zh ? "资产" : "Asset"}</th>
-                    <th>{zh ? "年化收益" : "Ann. return"}</th>
-                    <th>{zh ? "年化波动" : "Ann. vol"}</th>
-                    <th>{zh ? "最大回撤" : "Max DD"}</th>
-                    <th>{zh ? "累计收益" : "Total return"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(assets?.assets ?? []).map((a) => (
-                    <tr key={a.id}>
-                      <td>{zh ? a.name : a.nameEn}</td>
-                      <td className={directionClass(a.stats.annualReturn)}>{fmtSigned(a.stats.annualReturn, 2)}</td>
-                      <td>{fmtPlain(a.stats.annualVol, 1)}%</td>
-                      <td>{fmtPlain(a.stats.maxDrawdown, 1)}%</td>
-                      <td className={directionClass(a.stats.totalReturn)}>{fmtSigned(a.stats.totalReturn, 1)}</td>
+          <div className="two-col">
+            <article className="panel">
+              <div className="panel-head">
+                <h3>{zh ? "资产表现" : "Asset performance"}</h3>
+                <a className="hint" href="/mapping">{zh ? "资产映射 →" : "Asset mapping →"}</a>
+              </div>
+              <div className="panel-body matrix-scroll">
+                <table className="metric-table">
+                  <thead>
+                    <tr>
+                      <th>{zh ? "资产" : "Asset"}</th>
+                      <th>{zh ? "年化收益" : "Ann. return"}</th>
+                      <th>{zh ? "年化波动" : "Ann. vol"}</th>
+                      <th>{zh ? "最大回撤" : "Max DD"}</th>
+                      <th>{zh ? "累计收益" : "Total"}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
+                  </thead>
+                  <tbody>
+                    {(assets?.assets ?? []).map((a) => (
+                      <tr key={a.id}>
+                        <td>{zh ? a.name : a.nameEn}</td>
+                        <td className={directionClass(a.stats.annualReturn)}>{fmtSigned(a.stats.annualReturn, 2)}</td>
+                        <td>{fmtPlain(a.stats.annualVol, 1)}%</td>
+                        <td>{fmtPlain(a.stats.maxDrawdown, 1)}%</td>
+                        <td className={directionClass(a.stats.totalReturn)}>{fmtSigned(a.stats.totalReturn, 1)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
 
-      <section className="section">
-        <div className="container">
-          <div className="section-head">
-            <div>
-              <span className="eyebrow">{zh ? "可证伪" : "FALSIFIABILITY"}</span>
-              <h2>{zh ? "Claim 台账：写下判断，到期结算" : "Claim ledger: write it down, settle on maturity"}</h2>
-              <p className="sub">
-                {zh
-                  ? "每月同步时把当时有效的判断连同失效条件写入台账；到期后按资产实际收益与基线中位数自动判定命中或落空。"
-                  : "Each sync records active claims with their falsifiers; on maturity the ledger scores them against realised returns and the baseline median."}
-              </p>
-            </div>
-            <a className="section-link" href="/scorecard">
-              {zh ? "完整台账 →" : "Full ledger →"}
-            </a>
-          </div>
-          <div className="panel">
-            <div className="panel-body matrix-scroll">
-              <table className="metric-table">
-                <thead>
-                  <tr>
-                    <th>{zh ? "信号月" : "As of"}</th>
-                    <th>{zh ? "信号" : "Signal"}</th>
-                    <th>{zh ? "状态" : "State"}</th>
-                    <th>{zh ? "资产" : "Asset"}</th>
-                    <th>{zh ? "持有期" : "Horizon"}</th>
-                    <th>{zh ? "基线中位" : "Baseline"}</th>
-                    <th>{zh ? "实际收益" : "Return"}</th>
-                    <th>{zh ? "结果" : "Outcome"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {research.ledger.slice(0, 6).map((e) => (
-                    <tr key={e.id}>
-                      <td>{e.asOfMonth}</td>
-                      <td>{zh ? e.signalName : e.signalNameEn}</td>
-                      <td>{e.stateLabel}</td>
-                      <td>{e.assetName}</td>
-                      <td>{e.horizonMonths}M</td>
-                      <td>{fmtSigned(e.benchmarkMedian, 2)}</td>
-                      <td>{e.resolved ? fmtSigned(e.returnPct, 2) : "—"}</td>
-                      <td>
-                        {e.resolved ? (
-                          <span className={e.hit ? "ledger-hit" : "ledger-miss"}>{e.hit ? (zh ? "命中" : "Hit") : zh ? "落空" : "Miss"}</span>
-                        ) : (
-                          <span className="ledger-pending">{zh ? "待结算" : "Pending"}</span>
-                        )}
-                      </td>
+            <article className="panel">
+              <div className="panel-head">
+                <h3>{zh ? "台账" : "Claim ledger"}</h3>
+                <a className="hint" href="/scorecard">{zh ? "完整台账 →" : "Full ledger →"}</a>
+              </div>
+              <div className="panel-body matrix-scroll">
+                <table className="metric-table">
+                  <thead>
+                    <tr>
+                      <th>{zh ? "信号月" : "As of"}</th>
+                      <th>{zh ? "信号" : "Signal"}</th>
+                      <th>{zh ? "资产" : "Asset"}</th>
+                      <th>{zh ? "持有" : "H"}</th>
+                      <th>{zh ? "实际收益" : "Return"}</th>
+                      <th>{zh ? "结果" : "Outcome"}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {research.ledger.slice(0, 8).map((e) => (
+                      <tr key={e.id}>
+                        <td>{e.asOfMonth}</td>
+                        <td>{zh ? e.signalName : e.signalNameEn}</td>
+                        <td>{e.assetName}</td>
+                        <td>{e.horizonMonths}M</td>
+                        <td className={directionClass(e.returnPct)}>{e.resolved ? fmtSigned(e.returnPct, 2) : "—"}</td>
+                        <td>
+                          {e.resolved ? (
+                            <span className={e.hit ? "ledger-hit" : "ledger-miss"}>{e.hit ? (zh ? "命中" : "Hit") : zh ? "落空" : "Miss"}</span>
+                          ) : (
+                            <span className="ledger-pending">{zh ? "待结算" : "Pending"}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
           </div>
         </div>
       </section>

@@ -88,8 +88,8 @@ function insightOf(ind: Indicator, data: Dataset, lang: Lang): string[] {
   if (ind.tier === "special") {
     out.push(
       zh
-        ? "作为高频或市场交易型指标，它更适合用于对官方月度读数做先行与交叉验证；单日或单月波动不构成趋势判断，需结合分位数与基本面读数一起看。"
-        : "As a high-frequency or market-traded series it is best used to lead and cross-check official monthly readings; a single day or month is not a trend, so read it alongside percentiles and fundamentals.",
+        ? "高频或市场交易型指标，用于对官方月度读数做先行与交叉验证；单日或单月波动不构成趋势判断。"
+        : "A high-frequency or market-traded series, used to lead and cross-check official monthly readings; a single day or month is not a trend.",
     );
   }
   if (ind.stale) {
@@ -143,7 +143,6 @@ export default function IndicatorDetail({ id }: { id: string }) {
   const color = tierColor[ind.tier] ?? P.red;
   const threshold = thresholdOf(ind, lang);
   const pct = ind.percentile;
-  const tierLabel = labelOf(data.meta.tiers[ind.tier], lang);
   const catLabel = labelOf(data.meta.categories[ind.category] ?? { label: ind.category }, lang);
   const freqLabel = ind.frequency === "monthly" ? (zh ? "月度" : "Monthly") : ind.frequency === "quarterly" ? (zh ? "季度" : "Quarterly") : zh ? "日度" : "Daily";
   const lastPoint = sliced[sliced.length - 1];
@@ -263,17 +262,26 @@ export default function IndicatorDetail({ id }: { id: string }) {
           <div className="breadcrumb">
             <a href="/">{zh ? "总览" : "Overview"}</a>
             <span className="sep">/</span>
-            <a href="/indicators">{zh ? "指标中心" : "Indicators"}</a>
+            <a href="/indicators">{zh ? "指标字典" : "Data Dictionary"}</a>
             <span className="sep">/</span>
             <span>{indName(ind, lang)}</span>
           </div>
           <div className="detail-title">
-            <span className={`tag tag-${ind.tier}`}>{tierLabel}</span>
+            {ind.domain && (
+              <span className="tag tag-neutral">
+                {zh
+                  ? data.meta.domains?.find((d) => d.id === ind.domain)?.name ?? ind.domain
+                  : data.meta.domains?.find((d) => d.id === ind.domain)?.nameEn ?? ind.domain}
+              </span>
+            )}
+            {(zh ? ind.roleLabel : ind.roleLabelEn) && (
+              <span className="tag tag-neutral">{zh ? ind.roleLabel : ind.roleLabelEn}</span>
+            )}
             <span className="tag tag-neutral">{catLabel}</span>
             <span className="tag tag-neutral">{freqLabel}</span>
             {ind.stale && <span className="tag tag-stale">{zh ? "更新滞后" : "Stale"}</span>}
           </div>
-          <h1 style={{ marginTop: 10 }}>{indName(ind, lang)}</h1>
+          <h1 style={{ marginTop: 6 }}>{indName(ind, lang)}</h1>
           <p className="detail-desc">{indDesc(ind, lang)}</p>
           <div className="detail-tags">
             {(ind.tags ?? [])
@@ -305,8 +313,8 @@ export default function IndicatorDetail({ id }: { id: string }) {
           <span>
             {staleText(ind, lang)}
             {zh
-              ? "。该指标仍保留历史序列供参考；涉及当期判断时，请以更新更及时的官方读数或高频指标交叉验证。"
-              : ". The historical series is kept for reference; for current-period judgements cross-check against timelier official prints or high-frequency indicators."}
+              ? "。历史序列保留供参考，当期判断请用更及时的读数交叉验证。"
+              : ". History is kept for reference; cross-check current readings against timelier series."}
           </span>
         </div>
       )}
@@ -359,7 +367,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
           </div>
         </div>
         <div className="detail-chart-body">
-          <EChart option={chartOption} height={390} ariaLabel={zh ? `${ind.name}历史走势图` : `${indName(ind, lang)} historical chart`} />
+          <EChart option={chartOption} height={320} ariaLabel={zh ? `${ind.name}历史走势图` : `${indName(ind, lang)} historical chart`} />
         </div>
       </section>
 
@@ -370,7 +378,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
           {ind.formula && <div className="formula">{ind.formula}</div>}
           {ind.inputs?.length ? (
             <>
-              <div className="eyebrow plain" style={{ marginTop: 16, color: "var(--muted)" }}>{zh ? "合成输入" : "Synthetic inputs"}</div>
+              <div className="eyebrow plain" style={{ marginTop: 10, color: "var(--muted)" }}>{zh ? "合成输入" : "Synthetic inputs"}</div>
               <div className="input-chips">
                 {ind.inputs.map((inputId) => {
                   const sub = data.indicators.find((i) => i.id === inputId);
@@ -406,11 +414,10 @@ export default function IndicatorDetail({ id }: { id: string }) {
       </div>
 
       {related.length > 0 && (
-        <section className="section" style={{ paddingTop: 34 }}>
+        <section className="section" style={{ paddingTop: 12 }}>
           <div className="section-head">
-            <div>
-              <span className="eyebrow">Related</span>
-              <h2 style={{ fontSize: 26 }}>{zh ? "相关指标" : "Related indicators"}</h2>
+            <div className="sh-main">
+              <h2>{zh ? "相关指标" : "Related indicators"}</h2>
             </div>
             <a className="section-link" href={`/indicators?cat=${ind.category}`}>
               {zh ? "同类别全部指标 →" : "All indicators in this category →"}
@@ -422,7 +429,11 @@ export default function IndicatorDetail({ id }: { id: string }) {
               return (
                 <a className="related-card" href={`/indicators/${r.id}`} key={r.id}>
                   <span className="muted" style={{ fontSize: 11 }}>
-                    {labelOf(data.meta.tiers[r.tier], lang)} · {labelOf(data.meta.categories[r.category] ?? { label: r.category }, lang)}
+                    {zh
+                      ? data.meta.domains?.find((d) => d.id === r.domain)?.name ?? ""
+                      : data.meta.domains?.find((d) => d.id === r.domain)?.nameEn ?? ""}
+                    {" · "}
+                    {labelOf(data.meta.categories[r.category] ?? { label: r.category }, lang)}
                   </span>
                   <span className="r-name">{indName(r, lang)}</span>
                   <span className="r-val">{valueWithUnit(r, r.latest, lang)}</span>

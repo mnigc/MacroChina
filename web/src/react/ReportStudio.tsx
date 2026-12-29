@@ -107,12 +107,11 @@ export default function ReportStudio() {
       <div className="page-hero" style={{ borderBottom: 0, paddingBottom: 0 }}>
         <div className="page-hero-grid">
           <div>
-            <span className="eyebrow">Report Studio</span>
             <h1>{zh ? "报告工坊" : "Report Studio"}</h1>
             <p className="lead">
               {zh
-                ? "把数据、图表与模型判断整理成一份可交付的研究报告。选择模板与章节，右侧实时排版；支持 Markdown 下载、复制与打印 / 另存为 PDF，全部在浏览器本地完成。"
-                : "Turn data, charts and model judgements into a deliverable research report. Pick a template and sections and the preview typesets live on the right; Markdown download, copy and print / save as PDF all happen locally in your browser."}
+                ? "选择模板与章节，右侧实时排版；支持 Markdown 下载、复制与打印或另存为 PDF，全部在浏览器本地完成。"
+                : "Pick a template and sections; the preview typesets live on the right. Markdown download, copy and print / save as PDF run locally in the browser."}
             </p>
           </div>
           <div className="page-hero-stats">

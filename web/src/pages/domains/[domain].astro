@@ -8,7 +8,7 @@ export function getStaticPaths() {
   const domains = dataset?.meta?.domains ?? [];
   return domains.map((d) => ({
     params: { domain: d.id },
-    props: { id: d.id, name: d.name, nameEn: d.nameEn, description: d.description, tagline: d.tagline },
+    props: { id: d.id, name: d.name, nameEn: d.nameEn, description: d.description, descriptionEn: d.descriptionEn ?? d.tagline },
   }));
 }
 
@@ -17,12 +17,12 @@ interface Props {
   name: string;
   nameEn: string;
   description: string;
-  tagline: string;
+  descriptionEn: string;
 }
 
-const { id, name, nameEn, description, tagline } = Astro.props;
+const { id, name, nameEn, description, descriptionEn } = Astro.props;
 ---
 
-<Layout title={name} titleEn={nameEn} description={description} descriptionEn={tagline} active="domains">
+<Layout title={name} titleEn={nameEn} description={description} descriptionEn={descriptionEn} active="domains">
   <DomainPage client:only="react" domainId={id} />
 </Layout>

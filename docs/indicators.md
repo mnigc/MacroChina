@@ -4,16 +4,16 @@
 
 ## 研究域与指标角色
 
-指标不再按“特色 / 特别 / 特殊”分层作为主导航，而是按研究问题组织为六个研究域；每个指标同时绑定一个研究域与一个角色（状态 / 驱动 / 验证 / 资产信号）。旧 `tier` 字段仅保留兼容。
+指标按研究问题分为六个研究域，每个指标绑定一个研究域与一个角色（状态 / 驱动 / 验证 / 资产信号）。旧 `tier` 字段仅保留兼容，不再用于导航或筛选。
 
 | 研究域 | id | 指标数 | 信号 | 说明 |
 | --- | --- | --- | --- | --- |
-| 增长与库存周期 | `growth-cycle` | 12 | `cycle_quadrant`、`profit_state`、`highfreq_state` | 生产、需求与盈利代理共同决定周期位置 |
-| 信用与流动性 | `credit-liquidity` | 11 | `credit_impulse_dir`、`fci_state`、`credit_momentum_state`、`m2_gdp_state` | 信用脉冲决定边际推力，金融条件决定传导效率 |
-| 地产与财政 | `property-fiscal` | 8 | `property_state`、`fiscal_momentum_state` | 地产链决定信用需求，财政决定对冲力度 |
-| 通胀与价格传导 | `inflation-prices` | 4 | `cycle_quadrant` | 从 CPI、PPI 到平减指数，判断价格周期与政策空间 |
-| 外部与汇率 | `external-fx` | 9 | `external_state`、`export_volume_state` | 外需、汇率与储备共同决定外部约束 |
-| 政策与市场 | `policy-markets` | 6 | `policy_gap_state`、`cycle_quadrant` | 政策立场、利率曲线与风险资产定价的交叉验证 |
+| 增长与库存周期 | `growth-cycle` | 12 | `cycle_quadrant`、`profit_state`、`highfreq_state` | 生产、需求、盈利与高频景气 |
+| 信用与流动性 | `credit-liquidity` | 11 | `credit_impulse_dir`、`fci_state`、`credit_momentum_state`、`m2_gdp_state` | 社融、M2、信贷与金融条件 |
+| 地产与财政 | `property-fiscal` | 8 | `property_state`、`fiscal_momentum_state` | 房价、地产链与财政力度 |
+| 通胀与价格传导 | `inflation-prices` | 4 | `cycle_quadrant` | CPI、PPI、平减指数与价格温度 |
+| 外部与汇率 | `external-fx` | 9 | `external_state`、`export_volume_state` | 出口、汇率与储备 |
+| 政策与市场 | `policy-markets` | 6 | `policy_gap_state`、`cycle_quadrant` | 利率、政策立场与权益 |
 
 总计 50 个指标：featured 19 / special 9 / synthetic 22（tier 仅为历史兼容元数据）。
 
@@ -208,7 +208,7 @@
 - **liquidity**：`cgb_10y` 45%、`real_rate_10y` 30%、`fiscal_relative_strength` 25%
 - **composite**：`growth` 35%、`credit` 30%、`external` 20%、`liquidity` 15%
 
-## 可证伪信号与资产映射
+## 信号契约与资产映射
 
 | 信号 | id | 研究域 | 指标 | 规则 | 滞后 | 主资产 | 持有期 | 失效条件 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

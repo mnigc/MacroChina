@@ -80,10 +80,11 @@ export const DOMAINS = [
     nameEn: "Growth & Inventory Cycle",
     short: "增长",
     color: "#b53a2c",
-    tagline: "生产、需求与盈利代理共同决定周期位置",
+    tagline: "生产、需求、盈利与高频景气",
     description:
-      "从 GDP、工业增加值、社零、固投、PMI 出发，结合盈利周期代理与高频市场景气，回答“增长在什么位置、边际在往哪走、盈利环境是否配合”。库存周期缺少官方产成品库存的稳定免费源，本域以价格—景气—融资成本代理替代，并在方法论文档中明确披露。",
-    questions: ["增长动能的水平与边际方向？", "盈利周期代理是否确认复苏？", "高频市场景气与官方读数是否背离？"],
+      "GDP、工业增加值、社零、固投与 PMI 构成增长读数，盈利周期代理与高频市场景气作为辅助。库存周期缺少稳定的免费库存源，用 PPI、PMI 与融资成本代理。",
+    descriptionEn:
+      "GDP, industrial value added, retail sales, fixed asset investment and PMI as growth readings, with a profit-cycle proxy and a high-frequency activity index. Inventory data has no stable free source; PPI, PMI and financing costs are used as proxies.",
     primary: ["growth_momentum", "pmi_mfg", "profit_cycle", "highfreq_activity"],
     signals: ["cycle_quadrant", "profit_state", "highfreq_state"],
   },
@@ -93,10 +94,11 @@ export const DOMAINS = [
     nameEn: "Credit & Liquidity",
     short: "信用",
     color: "#a97724",
-    tagline: "信用脉冲决定边际推力，金融条件决定传导效率",
+    tagline: "社融、M2、信贷与金融条件",
     description:
-      "以社融、M2/M1、信贷、信用脉冲与社融—M2 剪刀差判断信用扩张的方向与速度，并用中国金融条件指数（FCI）把利率、汇率、权益与信用合成一个可回测的单一状态变量。所有分项都按发布时点对齐，社融增量源滞后时以人民银行报告锚点补点。",
-    questions: ["信用脉冲在扩张还是收缩？", "金融条件是宽松还是收紧？", "货币供给相对名义产出是否冗余？"],
+      "以社融、M2/M1、信贷、信用脉冲与社融—M2 剪刀差判断信用扩张的方向与速度；金融条件指数（FCI）把实际利率、信用脉冲、汇率、权益与期限利差合成一个状态变量。分项按发布时点对齐，社融增量源滞后时以人民银行报告锚点补点。",
+    descriptionEn:
+      "TSF, M2/M1, loans, credit impulse and the TSF-M2 gap track the direction and pace of credit expansion. The FCI combines the real rate, credit impulse, USD/CNH, CSI 300 and the term spread into one state variable. Components are aligned to publication dates; PBoC report anchors fill the lagging TSF increment series.",
     primary: ["credit_impulse", "fci", "credit_condition", "m2_gdp_gap"],
     signals: ["credit_impulse_dir", "fci_state", "credit_momentum_state", "m2_gdp_state"],
   },
@@ -106,10 +108,11 @@ export const DOMAINS = [
     nameEn: "Property & Fiscal",
     short: "地产财政",
     color: "#2e6e58",
-    tagline: "地产链决定信用需求，财政决定对冲力度",
+    tagline: "房价、地产链与财政力度",
     description:
-      "以 70 城房价扩散指数、房价同比均值、螺纹钢与铁矿石合成地产链景气，跟踪地产价格与实物需求的同步性；财政端以收入相对名义增长的力度及其动量作为方向性代理，明确标注其不能替代包含支出与赤字的完整财政脉冲。",
-    questions: ["地产链景气是否见底？", "房价扩散与商品价格谁先确认？", "财政力度是在加码还是退坡？"],
+      "以 70 城房价扩散指数、房价同比均值、螺纹钢与铁矿石合成地产链景气；财政端跟踪收入相对名义增长的力度及其动量。该财政指标只覆盖收入端，不含支出与赤字，不能当作完整的财政脉冲。",
+    descriptionEn:
+      "70-city price diffusion, average home price growth, rebar and iron ore form a property-chain index. The fiscal side tracks revenue relative to nominal growth and its momentum; it covers revenue only, not spending or the deficit, so it is not a full fiscal impulse.",
     primary: ["property_chain", "house_price_diffusion", "fiscal_relative_strength", "fiscal_momentum"],
     signals: ["property_state", "fiscal_momentum_state"],
   },
@@ -119,10 +122,11 @@ export const DOMAINS = [
     nameEn: "Inflation & Price Transmission",
     short: "通胀",
     color: "#7a4e8e",
-    tagline: "从 CPI、PPI 到平减指数，判断价格周期与政策空间",
+    tagline: "CPI、PPI、平减指数与价格温度",
     description:
-      "CPI、PPI、GDP 平减指数代理与房价同比合成价格温度，用于周期象限纵轴；同时通过出口额与 PPI 的差观察价格对出口量的扰动，并跟踪实际利率以判断价格对政策空间的约束。",
-    questions: ["价格温度处于什么水平？", "PPI 向 CPI 的传导是否顺畅？", "实际利率对政策宽松构成多大约束？"],
+      "CPI、PPI、GDP 平减指数代理与房价同比合成价格温度，用作周期象限纵轴；出口额同比与 PPI 同比之差用于观察价格对出口量的扰动。",
+    descriptionEn:
+      "CPI, PPI, a GDP deflator proxy and home price growth form the price temperature used on the vertical axis of the cycle quadrant. Export value growth minus PPI growth is used to separate price from volume effects.",
     primary: ["price_temperature", "ppi_yoy", "cpi_yoy", "gdp_deflator"],
     signals: ["cycle_quadrant"],
   },
@@ -132,10 +136,11 @@ export const DOMAINS = [
     nameEn: "External & FX",
     short: "外部",
     color: "#1f5f6b",
-    tagline: "外需、汇率与储备共同决定外部约束",
+    tagline: "出口、汇率与储备",
     description:
-      "以出口、进口、贸易差额、外储与黄金储备、离岸人民币与外部环境得分刻画外需与外部约束；新增出口量增速代理（出口额同比减 PPI 同比）尝试区分价格与数量，并用人民币汇率作为资产映射中的方向性交易标的。",
-    questions: ["外需的“量”与“价”谁在拖累？", "人民币汇率与外部环境是否同步？", "储备变动是估值还是真实干预？"],
+      "出口、进口、贸易差额、外储与黄金储备、离岸人民币与外部环境得分刻画外需和外部约束；出口量代理用出口额同比减 PPI 同比，粗略区分价格与数量。",
+    descriptionEn:
+      "Exports, imports, trade balance, FX and gold reserves, USD/CNH and an external environment score describe external demand and constraints. The export volume proxy subtracts PPI growth from export value growth to separate price from volume.",
     primary: ["external_environment", "exports_yoy", "usdcnh", "export_volume_proxy"],
     signals: ["external_state", "export_volume_state"],
   },
@@ -145,10 +150,11 @@ export const DOMAINS = [
     nameEn: "Policy & Markets",
     short: "政策市场",
     color: "#8e5a2a",
-    tagline: "政策立场、利率曲线与风险资产定价的交叉验证",
+    tagline: "利率、政策立场与权益",
     description:
-      "用 10Y 国债、期限利差、实际利率与政策立场偏离（10Y 收益率对增长/通胀基本面的滚动 OLS 残差）刻画政策松紧，并把沪深300、十年国债 ETF、黄金 ETF 与商品纳入资产映射与回测，让政策判断落到可证伪的资产收益上。",
-    questions: ["当前收益率相对基本面偏紧还是偏松？", "曲线形态在定价什么？", "政策信号对应哪些资产的胜率更高？"],
+      "10Y 国债、期限利差、实际利率与政策立场偏离（10Y 收益率对增长和通胀基本面的滚动 OLS 残差）刻画政策松紧；沪深300、十年国债 ETF、黄金 ETF 与商品进入资产映射。",
+    descriptionEn:
+      "The 10Y CGB yield, term spread, real rate and a policy stance gap (rolling OLS residual of the 10Y yield on growth and inflation proxies) describe policy tightness; CSI 300, the 10Y CGB ETF, gold ETF and commodities enter the asset mapping.",
     primary: ["policy_gap", "policy_liquidity", "cgb_10y", "csi300"],
     signals: ["policy_gap_state", "cycle_quadrant"],
   },
