@@ -1,0 +1,157 @@
+{
+  "name": "MacroChina",
+  "version": "0.1.0",
+  "generatedAt": "2026-12-29T08:58:21.185Z",
+  "asOfDate": "2026-12-29",
+  "asOfMonth": "2026-11",
+  "indicatorCount": 40,
+  "tierCounts": {
+    "featured": 19,
+    "special": 8,
+    "synthetic": 13
+  },
+  "sources": [
+    {
+      "id": "eastmoney-macro",
+      "name": "东方财富数据中心 · 宏观报表",
+      "publisher": "国家统计局 / 中国人民银行 / 海关总署 / 财政部（汇总）",
+      "url": "https://data.eastmoney.com/cjsj/",
+      "note": "GDP、CPI、PPI、PMI、货币供应、信贷、工业增加值、固投、社零、进出口、外储与金储、财政收入、消费者信心。",
+      "latestDate": "2026-11-01",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "Eastmoney Data Center · Macro releases",
+      "publisherEn": "National Bureau of Statistics / PBoC / GAC / MOF (via Eastmoney)",
+      "noteEn": "GDP, CPI, PPI, PMI, money supply, credit, industrial value added, FAI, retail sales, trade, FX and gold reserves, fiscal revenue, consumer confidence."
+    },
+    {
+      "id": "eastmoney-house",
+      "name": "东方财富数据中心 · 70 城房价指数",
+      "publisher": "国家统计局（汇总）",
+      "url": "https://data.eastmoney.com/cjsj/newhouse.html",
+      "note": "70 个大中城市新建商品住宅价格同比/环比指数，用于扩散指数与同比均值。",
+      "latestDate": "2026-11-01",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "Eastmoney Data Center · 70-city home prices",
+      "publisherEn": "National Bureau of Statistics (aggregated)",
+      "noteEn": "New home price indices for 70 large and mid-sized cities; used for the diffusion index and average YoY."
+    },
+    {
+      "id": "market",
+      "name": "新浪财经行情 / 中债收益率",
+      "publisher": "上海期货交易所 / 大连商品交易所 / 中国外汇交易中心 / 中央结算公司",
+      "url": "https://finance.sina.com.cn/futures/",
+      "note": "商品期货为主力连续合约收盘价（RB0/I0/CU0），未做复权；汇率取离岸人民币日线并用实时报价补齐当日；仅作高频价格信号。",
+      "latestDate": "2026-12-29",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "partialErrors": [],
+      "nameEn": "Sina Finance quotes / ChinaBond yields",
+      "publisherEn": "Sina Finance, ChinaBond",
+      "noteEn": "Commodity futures, offshore yuan and CGB yields, updated on trading days."
+    },
+    {
+      "id": "mofcom",
+      "name": "商务部数据 · 社会融资规模增量",
+      "publisher": "商务部数据中心（转载中国人民银行口径）",
+      "url": "https://data.mofcom.gov.cn/gnmy/shrzgm.shtml",
+      "note": "历史月度增量；更新存在滞后，最新月份以人民银行金融统计数据报告为准。",
+      "latestDate": "2026-04-01",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "MOFCOM Data · TSF flow",
+      "publisherEn": "MOFCOM (PBoC data)",
+      "noteEn": "Monthly total social financing flow; lags the official release by several months."
+    },
+    {
+      "id": "pbc",
+      "name": "中国人民银行 · 金融统计数据报告",
+      "publisher": "中国人民银行",
+      "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html",
+      "note": "仅取最新一期报告中的社融存量、同比与 M2 作为“官方锚点”；历史序列由月度增量推算并单独标注。",
+      "latestDate": "2026-11-01",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "PBoC · Financial Statistics Report",
+      "publisherEn": "People's Bank of China",
+      "noteEn": "Official TSF stock and YoY, M2, parsed from the PBoC website as the stock anchor."
+    }
+  ],
+  "pbcAnchor": {
+    "title": "2026年11月金融统计数据报告",
+    "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121415432414320/index.html",
+    "date": "2026-11-01",
+    "sfStock": 470.67,
+    "sfStockYoy": 7,
+    "m2": 361.04,
+    "m2Yoy": 7.1,
+    "sfIncrementYtd": 30.21,
+    "ytdMonths": 11,
+    "fetchedFromTitle": "2026年11月金融统计数据报告"
+  },
+  "sfAnchor": {
+    "date": "2026-04-01",
+    "stock": 456.89,
+    "yoy": 7.8,
+    "title": "2026年4月金融统计数据报告",
+    "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026051414253144700/index.html"
+  },
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "sf_increment（社会融资规模增量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
+    ],
+    "checks": [
+      {
+        "name": "指标数量与注册表一致",
+        "ok": true,
+        "detail": "数据 40 个 / 注册表 40 个"
+      },
+      {
+        "name": "三层指标均有覆盖",
+        "ok": true,
+        "detail": "特色 19 / 特别 8 / 特殊 13"
+      },
+      {
+        "name": "周期评分历史充足",
+        "ok": true,
+        "detail": "43 个月"
+      },
+      {
+        "name": "评分最新月与数据月一致",
+        "ok": true,
+        "detail": "2026-11 vs 2026-11"
+      },
+      {
+        "name": "当前五因子与综合得分在 0—100",
+        "ok": true,
+        "detail": "范围校验"
+      },
+      {
+        "name": "人民银行社融存量锚点合理",
+        "ok": true,
+        "detail": "2026-11-01 470.67 万亿 / 7%"
+      }
+    ]
+  },
+  "staleIndicators": [
+    {
+      "id": "sf_increment",
+      "name": "社会融资规模增量",
+      "nameEn": "Total Social Financing (flow)",
+      "latestDate": "2026-04-01",
+      "reason": "最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
+    }
+  ],
+  "files": {
+    "dataset": "macro-china.json",
+    "snapshot": "snapshots/macro-china-2026-12-29.json"
+  }
+}

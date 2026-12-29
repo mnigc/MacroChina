@@ -1,0 +1,8 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import IndicatorExplorer from "../../react/IndicatorExplorer";
+---
+
+<Layout title="指标中心" titleEn="Indicators" active="indicators">
+  <IndicatorExplorer client:only="react" />
+</Layout>

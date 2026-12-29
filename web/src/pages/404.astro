@@ -1,0 +1,18 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="页面不存在" titleEn="Page not found" showTicker={false} showStations={false}>
+  <section class="section">
+    <div class="container">
+      <div class="state-box error">
+        <div class="state-title" data-i18n-zh="404 · 没有找到这个页面" data-i18n-en="404 · Page not found">404 · 没有找到这个页面</div>
+        <p data-i18n-zh="链接可能已失效，或指标代码不存在。" data-i18n-en="The link may have expired, or the indicator code does not exist.">链接可能已失效，或指标代码不存在。</p>
+        <p class="mt-12">
+          <a class="btn btn-primary" href="/" data-i18n-zh="回到总览" data-i18n-en="Back to overview">回到总览</a>
+          <a class="btn" href="/indicators" data-i18n-zh="指标中心" data-i18n-en="Indicators">指标中心</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

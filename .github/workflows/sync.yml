@@ -1,0 +1,63 @@
+name: Sync Data & Build
+
+on:
+  schedule:
+    # 工作日 18:30（北京时间）：更新行情类高频数据（期货、汇率、国债收益率）
+    - cron: "30 10 * * 1-5"
+    # 每月 15—20 日 11:00（北京时间）：抓取月度官方数据发布窗口
+    - cron: "0 3 15-20 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: macrochina-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Sync data pipeline
+        run: npm run sync
+
+      - name: Run tests (stats + data contract)
+        run: npm test
+
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name "macrochina-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "数据无变化，跳过提交"
+          else
+            git commit -m "chore(data): sync $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Upload site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macrochina-site
+          path: web/dist
+          retention-days: 14

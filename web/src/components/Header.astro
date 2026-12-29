@@ -1,0 +1,45 @@
+---
+import HeaderTools from "../react/HeaderTools";
+
+interface Props {
+  active?: string;
+}
+
+const { active = "" } = Astro.props;
+const nav = [
+  { id: "home", label: "总览", labelEn: "Overview", href: "/" },
+  { id: "indicators", label: "指标中心", labelEn: "Indicators", href: "/indicators" },
+  { id: "special", label: "特别观察", labelEn: "Special Watch", href: "/special" },
+  { id: "regime", label: "周期定位", labelEn: "Cycle Position", href: "/regime" },
+  { id: "reports", label: "报告工坊", labelEn: "Report Studio", href: "/reports" },
+  { id: "methodology", label: "方法论", labelEn: "Methodology", href: "/methodology" },
+];
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="MacroChina 首页">
+      <span class="seal" aria-hidden="true">宏</span>
+      <span class="brand-text">
+        <span class="brand-name">Macro<em>China</em></span>
+        <span class="brand-sub" data-i18n-zh="中国宏观经济研判平台" data-i18n-en="China Macro Research Terminal">中国宏观经济研判平台</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="主导航" data-i18n-aria-zh="主导航" data-i18n-aria-en="Primary navigation">
+      {nav.map((item) => (
+        <a
+          href={item.href}
+          class={active === item.id ? "active" : ""}
+          aria-current={active === item.id ? "page" : undefined}
+          data-i18n-zh={item.label}
+          data-i18n-en={item.labelEn}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <div class="header-tools-slot">
+      <HeaderTools client:load />
+    </div>
+  </div>
+</header>

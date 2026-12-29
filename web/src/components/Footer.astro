@@ -1,0 +1,32 @@
+---
+import { readManifestSync } from "../lib/server-data";
+
+const manifest = readManifestSync();
+const fmt = (locale: string) =>
+  manifest?.generatedAt
+    ? new Intl.DateTimeFormat(locale, {
+        timeZone: "Asia/Shanghai",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date(manifest.generatedAt))
+    : "—";
+const generated = fmt("zh-CN");
+const generatedEn = fmt("en-GB");
+---
+
+<footer class="site-footer">
+  <div class="container footer-bottom">
+    <span
+      data-i18n-zh="MACROCHINA · 个人研究项目 · 不构成投资建议"
+      data-i18n-en="MACROCHINA · Personal research project · Not investment advice"
+    >MACROCHINA · 个人研究项目 · 不构成投资建议</span>
+    <span
+      data-i18n-zh={`数据同步 ${generated} · 版本 ${manifest?.version ?? "0.1.0"}`}
+      data-i18n-en={`Synced ${generatedEn} · Version ${manifest?.version ?? "0.1.0"}`}
+    >数据同步 {generated} · 版本 {manifest?.version ?? "0.1.0"}</span>
+  </div>
+</footer>

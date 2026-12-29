@@ -1,0 +1,39 @@
+---
+import { readDatasetSync } from "../lib/server-data";
+import { changeView, fmtValue } from "../lib/format";
+
+const dataset = readDatasetSync();
+const tickerIds = ["cgb_10y", "usdcnh", "rebar_futures", "iron_ore_futures", "copper_futures"];
+const items = dataset
+  ? tickerIds
+      .map((id) => dataset.indicators.find((i) => i.id === id))
+      .filter((i): i is NonNullable<typeof i> => Boolean(i))
+      .map((ind) => ({
+        name: ind.shortName,
+        nameEn: ind.shortNameEn ?? ind.shortName,
+        value: fmtValue(ind),
+        unit: ind.unit === "%" ? "%" : "",
+        change: changeView(ind),
+        changeEn: changeView(ind, "en"),
+      }))
+  : [];
+---
+
+<div class="ticker">
+  <div class="container ticker-inner">
+    <span class="ticker-label" data-i18n-zh="市场快照 · Market Tape" data-i18n-en="Market Tape · 市场快照">市场快照 · Market Tape</span>
+    <div class="ticker-items">
+      {items.map((item) => (
+        <span class="ticker-item">
+          <span class="tk-name" data-i18n-zh={item.name} data-i18n-en={item.nameEn}>{item.name}</span>
+          <span class="tk-val">{item.value}{item.unit}</span>
+          <span
+            class={`tk-chg ${item.change.dir}`}
+            data-i18n-zh={item.change.text}
+            data-i18n-en={item.changeEn.text}
+          >{item.change.text}</span>
+        </span>
+      ))}
+    </div>
+  </div>
+</div>

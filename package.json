@@ -1,0 +1,19 @@
+{
+  "name": "macrochina",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MacroChina 中国宏观经济研判平台：数据管道 + 静态站点（特色 / 特别 / 特殊三层指标体系）",
+  "type": "module",
+  "scripts": {
+    "sync": "node pipeline/sync.mjs",
+    "test": "node --test \"pipeline/test/*.test.mjs\"",
+    "build": "npm --prefix web run build",
+    "dev": "npm --prefix web run dev",
+    "preview": "npm --prefix web run preview",
+    "typecheck": "npm --prefix web run typecheck",
+    "check": "npm run test && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

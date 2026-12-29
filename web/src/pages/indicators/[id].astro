@@ -1,0 +1,34 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import IndicatorDetail from "../../react/IndicatorDetail";
+import { readDatasetSync } from "../../lib/server-data";
+
+export function getStaticPaths() {
+  const dataset = readDatasetSync();
+  if (!dataset) return [];
+  return dataset.indicators.map((ind) => ({
+    params: { id: ind.id },
+    props: {
+      id: ind.id,
+      name: ind.name,
+      nameEn: ind.nameEn ?? ind.name,
+      description: ind.description,
+      descriptionEn: ind.descriptionEn ?? ind.description,
+    },
+  }));
+}
+
+interface Props {
+  id: string;
+  name: string;
+  nameEn: string;
+  description: string;
+  descriptionEn: string;
+}
+
+const { id, name, nameEn, description, descriptionEn } = Astro.props;
+---
+
+<Layout title={name} titleEn={nameEn} description={description} descriptionEn={descriptionEn} active="indicators">
+  <IndicatorDetail client:only="react" id={id} />
+</Layout>

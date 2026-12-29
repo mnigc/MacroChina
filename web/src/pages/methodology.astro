@@ -1,0 +1,565 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { readDatasetSync } from "../lib/server-data";
+
+const dataset = readDatasetSync();
+const meta = dataset?.meta ?? null;
+const weights = meta?.model.weights ?? null;
+const total = meta?.indicatorCount ?? 40;
+const tierCounts = meta?.tierCounts ?? { featured: 19, special: 8, synthetic: 13 };
+const sources = meta?.sourceStatus ?? [];
+const quadrants = meta?.quadrants ?? {};
+const model = meta?.model ?? null;
+const notes = meta?.notes ?? [];
+const notesEn = meta?.notesEn ?? [];
+
+const shortName = (id: string, lang: "zh" | "en" = "zh") => {
+  const ind = dataset?.indicators.find((i) => i.id === id);
+  if (!ind) return id;
+  return lang === "en" ? ind.shortNameEn ?? ind.shortName : ind.shortName;
+};
+
+const tierDefs = [
+  {
+    id: "featured",
+    label: "特色指标",
+    labelEn: "Featured",
+    en: "China Features",
+    color: "var(--red)",
+    count: tierCounts.featured,
+    desc: "中国统计与制度语境下的官方口径：GDP、工业增加值、社零、固投、CPI/PPI、社融、M2、财政收支、70 城房价、外汇储备等。它们是叙事的锚，但发布有滞后、口径有修订。",
+    descEn: "Official series in the Chinese statistical and institutional context: GDP, industrial value added, retail sales, fixed-asset investment, CPI/PPI, TSF, M2, fiscal revenue and spending, 70-city home prices, FX reserves. They anchor the narrative, but they are published with lags and subject to revisions.",
+  },
+  {
+    id: "special",
+    label: "特别指标",
+    labelEn: "Special",
+    en: "Special Watch",
+    color: "var(--gold)",
+    count: tierCounts.special,
+    desc: "高频、市场交易型或另类数据：螺纹钢/铁矿石/沪铜期货、离岸人民币、10Y/2Y 国债收益率与期限利差、社融增量、M1-M2 剪刀差等。用于对官方月度读数做先行与交叉验证。",
+    descEn: "High-frequency, market-traded or alternative data: rebar, iron ore and copper futures, offshore CNH, 10Y/2Y CGB yields and the term spread, TSF increment, the M1-M2 scissors gap. Used to lead and cross-check official monthly prints.",
+  },
+  {
+    id: "synthetic",
+    label: "特殊指标",
+    labelEn: "Synthetic",
+    en: "Proprietary Synthetics",
+    color: "var(--teal)",
+    count: tierCounts.synthetic,
+    desc: "平台自研的合成与派生指标：五因子得分、综合景气、信用脉冲、实际利率、社融存量同比（推算）、社融-M2 剪刀差、70 城房价扩散指数、财政相对力度等。每个都有显式公式与输入清单。",
+    descEn: "Proprietary composites and derived series: five factor scores, composite score, credit impulse, real rate, derived TSF stock YoY, TSF-M2 scissors, 70-city price diffusion index, relative fiscal stance. Each has an explicit formula and input list.",
+  },
+];
+
+const factorWeights = weights
+  ? [
+      { key: "growth", label: "增长因子", labelEn: "Growth factor", desc: "量：生产、消费、投资与出口的合成动能", descEn: "Volume: combined momentum of output, consumption, investment and exports", items: Object.entries(weights.growth) },
+      { key: "price", label: "价格因子", labelEn: "Price factor", desc: "价：CPI、PPI、GDP 平减与房价的合成温度", descEn: "Prices: combined temperature of CPI, PPI, GDP deflator and home prices", items: Object.entries(weights.price) },
+      { key: "credit", label: "信用因子", labelEn: "Credit factor", desc: "钱：货币供应、信贷、信用脉冲与社融-M2 差", descEn: "Money: money supply, loans, credit impulse and the TSF-M2 gap", items: Object.entries(weights.credit) },
+      { key: "external", label: "外部因子", labelEn: "External factor", desc: "外：进出口、外储、汇率与铜价的合成环境", descEn: "External: trade, FX reserves, exchange rate and copper", items: Object.entries(weights.external) },
+      { key: "liquidity", label: "流动性因子", labelEn: "Liquidity factor", desc: "价与量：长端利率、实际利率、M2 与财政力度", descEn: "Price and quantity: long yields, real rate, M2 and fiscal stance", items: Object.entries(weights.liquidity) },
+    ]
+  : [];
+const compositeItems = weights ? Object.entries(weights.composite) : [];
+const factorLabelOf = (key: string, lang: "zh" | "en") => {
+  const f = factorWeights.find((x) => x.key === key);
+  if (!f) return key;
+  return lang === "en" ? f.labelEn : f.label;
+};
+
+const quadrantDefs = [
+  { id: "reflation", label: "复苏扩张", labelEn: "Reflation", rule: "增长 Z > 0，价格 Z > 0", ruleEn: "Growth Z > 0, price Z > 0" },
+  { id: "recovery", label: "温和复苏", labelEn: "Mild Recovery", rule: "增长 Z > 0，价格 Z < 0", ruleEn: "Growth Z > 0, price Z < 0" },
+  { id: "stagflation", label: "滞胀压力", labelEn: "Stagflation Risk", rule: "增长 Z < 0，价格 Z > 0", ruleEn: "Growth Z < 0, price Z > 0" },
+  { id: "slowdown", label: "低通胀放缓", labelEn: "Disinflationary Slowdown", rule: "增长 Z < 0，价格 Z < 0", ruleEn: "Growth Z < 0, price Z < 0" },
+];
+
+const cadence: Record<string, string> = {
+  "eastmoney-macro": "月度，约每月 15—20 日陆续发布",
+  "eastmoney-house": "月度，约每月 15 日发布上月 70 城房价",
+  market: "交易日日频，收盘后更新",
+  mofcom: "月度，转载人民银行口径，通常滞后数月",
+  pbc: "月度，约每月 10—14 日发布《金融统计数据报告》",
+};
+const cadenceEn: Record<string, string> = {
+  "eastmoney-macro": "Monthly, released gradually around the 15th–20th",
+  "eastmoney-house": "Monthly, 70-city prices for the prior month around the 15th",
+  market: "Daily on trading days, updated after the close",
+  mofcom: "Monthly, republishing PBoC figures, usually several months behind",
+  pbc: "Monthly, Financial Statistics Report around the 10th–14th",
+};
+
+const statusLabel: Record<string, string> = { live: "实时抓取", "cache-fallback": "缓存降级" };
+const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": "Cache fallback" };
+---
+
+<Layout title="方法论" titleEn="Methodology" active="methodology">
+  <div class="container">
+    <!-- ── 中文 ─────────────────────────────────────────────────────── -->
+    <div data-lang-block="zh">
+      <div class="page-hero">
+        <div class="page-hero-grid">
+          <div>
+            <div class="eyebrow">Methodology · 方法论与数据口径</div>
+            <h1>三层指标，五因子定位，<br />每一步都可复核</h1>
+            <p class="lead">
+              MacroChina 不用黑箱：每个指标都能追溯到公开来源与原始口径，每个合成分数都写明了输入、权重、标准化窗口与缺失处理规则。
+              这份文档同时是平台的数据字典、模型说明书与约束清单。
+            </p>
+          </div>
+          <div class="page-hero-stats">
+            <div class="ph-stat"><b>{total}</b><span>指标</span></div>
+            <div class="ph-stat"><b>3</b><span>层级</span></div>
+            <div class="ph-stat"><b>5</b><span>因子</span></div>
+            <div class="ph-stat"><b>0</b><span>前视偏差</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="method-layout">
+        <nav class="method-toc" aria-label="本页目录">
+          <a href="#tiers">一、三层指标体系</a>
+          <a href="#model">二、五因子周期模型</a>
+          <a href="#scores">三、打分、象限与叙述</a>
+          <a href="#data">四、数据来源与更新方式</a>
+          <a href="#limits">五、关键约束</a>
+          <a href="#extend">六、可扩展性</a>
+        </nav>
+
+        <div class="prose">
+          <h2 id="tiers">一、三层指标体系</h2>
+          <p>
+            中国宏观数据的特点是<strong>官方口径权威但滞后、市场数据高频但噪声大</strong>。把两者混在一张表里，要么误把日频波动当趋势，要么错过拐点。
+            MacroChina 因此把 {total} 个指标分成三层：<strong>特色</strong>负责定锚，<strong>特别</strong>负责先行与验证，<strong>特殊</strong>负责把分散的信号压缩成可比较的分数。
+          </p>
+          <div class="method-cards">
+            {
+              tierDefs.map((tier) => (
+                <div class="method-tier" style={`--tier-color:${tier.color}`}>
+                  <h3>{tier.label}</h3>
+                  <div class="en">{tier.en} · {tier.count} 个</div>
+                  <p>{tier.desc}</p>
+                </div>
+              ))
+            }
+          </div>
+          <p class="mt-18">
+            三个层级共享同一套元数据字段：<code>tier</code>、<code>category</code>、<code>frequency</code>、<code>unit</code>、<code>source</code>、
+            <code>methodology</code>，合成指标额外有 <code>inputs</code> 与 <code>formula</code>。前端指标中心、详情页、特别观察与报告工坊全部由这份注册表驱动，新增指标不需要改页面代码。
+          </p>
+          <div class="callout teal">
+            <strong>为什么不用“同比就是一切”：</strong>同比受基数影响大，且不同指标的发布频率与滞后不同。平台同时保留最新值、环比/较前值变动、同比变动（比率型指标只给 pp 变动）、滚动 Z 与近 5 年分位，让“水平”和“变化”分开看。
+          </div>
+
+          <h2 id="model">二、五因子周期模型</h2>
+          <p>
+            模型把指标归入五个因子，每个因子内部按权重合成一个 <strong>Z 分数</strong>，再映射到 0—100 的分数；综合景气由四个因子加权得到。
+            标准化使用<strong>滚动窗口</strong>：最多 {model?.zWindowMonths ?? 60} 个月、最少 {model?.zMinMonths ?? 24} 个月，单值截断在 ±{model?.zClip ?? 2.5}，
+            评分映射为 <code>{model?.scoreMapping ?? "50 + 15 × Z，截断 0—100"}</code>。
+          </p>
+          {
+            factorWeights.length > 0 && (
+              <div class="weight-grid">
+                {factorWeights.map((f) => (
+                  <div class="weight-card">
+                    <h4>{f.label}</h4>
+                    {f.items.map(([id, v]) => (
+                      <div class="weight-row">
+                        <span>{shortName(id)}</span>
+                        <span class="w">{Math.round(v * 100)}%</span>
+                      </div>
+                    ))}
+                    <div class="weight-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px">
+                      <span class="muted">方向说明</span>
+                      <span class="muted" style="font-size:11px">{f.desc}</span>
+                    </div>
+                  </div>
+                ))}
+                <div class="weight-card">
+                  <h4>综合景气权重</h4>
+                  {compositeItems.map(([key, v]) => (
+                    <div class="weight-row">
+                      <span>{factorLabelOf(key, "zh")}</span>
+                      <span class="w">{Math.round(v * 100)}%</span>
+                    </div>
+                  ))}
+                  <div class="weight-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px">
+                    <span class="muted">说明</span>
+                    <span class="muted" style="font-size:11px">价格因子不直接进入综合分，而作为象限的纵轴</span>
+                  </div>
+                </div>
+              </div>
+            )
+          }
+          <div class="formula-block">
+            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ?? 60}…t−1) ) / std(x, t−{model?.zWindowMonths ?? 60}…t−1)</div>
+            <div><span class="hl">score</span> = clamp( 50 + 15 × z, 0, 100 )</div>
+            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp;（仅对当期有值的分项求和，缺失项剔除后重新归一化）</div>
+            <div><span class="hl">composite</span> = 0.35·增长 + 0.30·信用 + 0.20·外部 + 0.15·流动性</div>
+          </div>
+          <p class="mt-18">
+            <strong>无前视：</strong>第 t 期的均值与标准差只使用 t−1 期及之前的数据，窗口内不包含当期值，也不使用全样本均值。
+            因此历史分数不会因为“后来才知道的事”被美化，回看 2020 年或 2022 年的读数时，看到的是当时可得信息下的判断。
+          </p>
+          <div class="callout">
+            <strong>缺失处理：</strong>某个分项在当月缺失（例如社融增量源滞后），不会用旧值向前填充，而是从加权平均中剔除并把权重重新归一到剩余分项。
+            如果整个因子的覆盖度低于阈值（<code>minCoverage</code>），该因子当期记为空，综合分同步按剩余因子重算。
+          </div>
+
+          <h2 id="scores">三、打分、象限与自动叙述</h2>
+          <p>
+            象限以增长因子 Z（横轴）和价格因子 Z（纵轴）的 0 为分界，把每个月放进四个状态之一；纵轴价格温度单独保留，不进入综合分，避免“涨价即景气”的误读。
+          </p>
+          <table class="source-table">
+            <thead>
+              <tr><th>象限</th><th>判定规则</th><th>含义</th></tr>
+            </thead>
+            <tbody>
+              {
+                quadrantDefs.map((q) => (
+                  <tr>
+                    <td><span class="s-name">{q.label}</span></td>
+                    <td><code>{q.rule}</code></td>
+                    <td class="muted">{quadrants[q.id]?.desc ?? ""}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+          <p class="mt-18">
+            <strong>自动叙述</strong>由规则驱动，不调用生成式模型：先看综合分相对 50 的位置（≥52 偏强、≤48 偏弱、其间为中性），再逐因子找最强与最弱分项，
+            最后按增长、价格、信用、外部、流动性、周期、风险七个主题各生成一段固定模板的解读。所有句子里的数字都直接来自数据文件，因此叙述与图表永远一致。
+          </p>
+          <p>
+            每一段叙述都附带<strong>风险口径提示</strong>：哪些指标滞后、哪些是推算值、哪些是高频噪声。滞后指标在合成与叙述中自动降权或剔除，不会外推成当期读数。
+          </p>
+
+          <h2 id="data">四、数据来源与更新方式</h2>
+          <p>
+            所有数据都来自公开渠道，管道按原始发布口径抓取并缓存原始响应；上游不可用时自动回退到最近一次成功缓存，并在页面与清单中标注为“缓存降级”。
+            官方修订后，以最新一次发布为准。
+          </p>
+          <table class="source-table">
+            <thead>
+              <tr><th>数据源</th><th>更新节奏</th><th>最新数据</th><th>状态</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+              {
+                sources.map((s) => (
+                  <tr>
+                    <td>
+                      <div class="s-name">{s.name}</div>
+                      <div class="s-url">{s.url}</div>
+                    </td>
+                    <td>{cadence[s.id] ?? "按源发布"}</td>
+                    <td class="num">{s.latestDate ?? "—"}</td>
+                    <td>
+                      <span class={`tag ${s.status === "live" ? "tag-live" : "tag-stale"}`}>{statusLabel[s.status] ?? s.status}</span>
+                    </td>
+                    <td class="muted">{s.note}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+          {
+            sources.length === 0 && (
+              <div class="callout red">尚未找到数据文件。请先在仓库根目录执行 <code>npm run sync</code> 生成 <code>data/macro-china.json</code>。</div>
+            )
+          }
+          <h3>更新链路</h3>
+          <p>
+            数据管道是一个零依赖的 Node 脚本，依次完成：<strong>抓取</strong>（各源适配器）→ <strong>转换</strong>（口径标准化、合成指标构造）→ <strong>评分</strong>（五因子与象限）→
+            <strong>富化</strong>（最新值、变动、同比、Z、分位、迷你走势、滞后标记）→ <strong>叙述</strong>（规则生成）→ <strong>校验</strong>（契约检查）→ <strong>落盘</strong>（数据文件、清单、快照）。
+          </p>
+          <div class="formula-block">
+            <div><span class="hl">npm run sync</span> &nbsp;# 抓取 → 转换 → 评分 → 叙述 → 校验 → 写入 data/</div>
+            <div><span class="hl">npm test</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 统计工具单测 + 数据产品契约测试</div>
+            <div><span class="hl">cd web &amp;&amp; npm run build</span> &nbsp;# 生成静态站点到 web/dist</div>
+          </div>
+          <p class="mt-18">
+            前端构建时把 <code>data/macro-china.json</code> 与 <code>data/manifest.json</code> 作为静态端点输出，React 岛在浏览器端读取同一份文件；
+            每日快照保存在 <code>data/snapshots/</code>，可用于回溯某一天的完整视图。定时任务（GitHub Actions）在工作日收盘后与月度数据发布窗口自动运行同步并重建站点。
+          </p>
+          <h3>时点与滞后规则</h3>
+          <ul>
+            <li><strong>数据日期</strong>（asOfDate）：各源最新可得日期的最大值，行情类为最近交易日，月度类为最新发布月。</li>
+            <li><strong>月度评分</strong>（asOfMonth）：最新一个官方数据基本完整的月份；评分序列从 {model?.regimeStart ?? "2023-01"} 起展示。</li>
+            <li><strong>滞后标记</strong>：月度指标落后官方数据月 3 个月及以上、季度指标落后 4 个月及以上、日频行情距数据截止日超过 7 天，标记为滞后并记录原因。</li>
+            <li><strong>截止时点</strong>：行情数据在抓取时按北京时间当日截断，避免未来日期混入。</li>
+          </ul>
+
+          <h2 id="limits">五、关键约束</h2>
+          <div class="callout red">
+            <strong>口径约束：</strong>平台不做“自定义口径重算”来迁就结论。GDP 用累计同比、社零与固投用累计口径推算同比、房价用 70 城环比与同比均值——这些都写在每个指标的 <code>methodology</code> 字段里，不隐藏。
+          </div>
+          <ul>
+            <li><strong>社融存量是推算值：</strong>官方月度增量源存在数月滞后，且不含存量。平台以人民银行《金融统计数据报告》的存量与同比作为锚点，用月度增量回溯/外推构造连续序列；推算值在名称、说明与详情页均有标注，并随官方数据更新自动校准。</li>
+            <li><strong>数据修订不追溯改写历史判断：</strong>官方修订后，新快照反映最新口径；旧快照保留原始版本，便于对比。</li>
+            <li><strong>合成指标不是官方数据：</strong>五因子得分、信用脉冲、实际利率、扩散指数、财政相对力度等均由公开数据按显式公式计算，属于平台观点，不是统计发布。</li>
+            <li><strong>高频数据只做验证：</strong>期货、汇率、收益率的单日波动不构成趋势判断；它们进入因子前先做月均值或 3 个月变化处理。</li>
+            <li><strong>非投资建议：</strong>{notes[notes.length - 1] ?? "自动叙述与合成分数均由规则生成，仅用于个人研究，不构成投资建议。"}</li>
+            <li><strong>外部依赖风险：</strong>数据源均为公开网页/接口，可能限流、改版或临时不可用；此时回退缓存并明确标注，宁可显示“旧但真”的数据，也不用假数据填充。</li>
+          </ul>
+
+          <h2 id="extend">六、可扩展性</h2>
+          <p>平台按“注册表 + 适配器 + 变换”三层组织，新增能力通常只需改一个地方：</p>
+          <div class="formula-block">
+            <div>MacroChina/</div>
+            <div>├─ pipeline/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Node 数据管道（零依赖）</div>
+            <div>│ &nbsp;├─ registry.mjs &nbsp;&nbsp;&nbsp;# 指标注册表：40 个指标、层级、类别、来源、公式</div>
+            <div>│ &nbsp;├─ sources/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 数据源适配器（东财 / 新浪与中债 / 商务部 / 人民银行）</div>
+            <div>│ &nbsp;├─ transforms/ &nbsp;&nbsp;&nbsp;# 口径转换 → 合成序列 → 五因子评分 → 富化 → 叙述</div>
+            <div>│ &nbsp;├─ anchors.mjs &nbsp;&nbsp;&nbsp;&nbsp;# 官方存量锚点（社融）</div>
+            <div>│ &nbsp;└─ sync.mjs &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 同步入口 + 校验 + 落盘</div>
+            <div>├─ data/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 数据产品（json / manifest / 每日快照）</div>
+            <div>└─ web/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Astro + React 岛 + ECharts 静态站点</div>
+          </div>
+          <ul>
+            <li><strong>新增官方指标：</strong>在 <code>registry.mjs</code> 添加定义（若东财已有对应报表，在 <code>sources/eastmoney.mjs</code> 加一行映射），在 <code>transforms/series.mjs</code> 加标准化逻辑，重新同步即可；页面与报告自动出现。</li>
+            <li><strong>新增数据源：</strong>实现一个返回 <code>&#123; data, fromCache, cachedAt &#125;</code> 的适配器并包上 <code>withCache</code>，其余环节不感知来源差异。</li>
+            <li><strong>调整模型：</strong>权重集中在 <code>MODEL</code> 常量中；新增因子只需增加一个权重表与一个 <code>weightedAverage</code> 调用，象限规则保持增长/价格两轴不变。</li>
+            <li><strong>新增报告模板：</strong>在 <code>web/src/lib/report.ts</code> 的 <code>TEMPLATES</code> 与 <code>SECTION_DEFS</code> 中注册，报告工坊自动多一个选项。</li>
+          </ul>
+          <div class="callout teal">
+            当前版本（{meta?.version ?? "0.1"}）刻意保持<strong>零后端、零数据库、纯静态</strong>：数据以文件形式版本化，前端可直接托管在任意静态站点或 CDN 上，也便于把整份数据交给他人复现。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── English ──────────────────────────────────────────────────── -->
+    <div data-lang-block="en">
+      <div class="page-hero">
+        <div class="page-hero-grid">
+          <div>
+            <div class="eyebrow">Methodology · Definitions & data</div>
+            <h1>Three tiers, five factors,<br />every step auditable</h1>
+            <p class="lead">
+              No black box: every indicator traces back to a public source and its original definition, and every composite score states its inputs,
+              weights, normalization window and missing-data rules. This page doubles as the data dictionary, model manual and constraint list.
+            </p>
+          </div>
+          <div class="page-hero-stats">
+            <div class="ph-stat"><b>{total}</b><span>Indicators</span></div>
+            <div class="ph-stat"><b>3</b><span>Tiers</span></div>
+            <div class="ph-stat"><b>5</b><span>Factors</span></div>
+            <div class="ph-stat"><b>0</b><span>Look-ahead</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="method-layout">
+        <nav class="method-toc" aria-label="On this page">
+          <a href="#tiers">1. Three indicator tiers</a>
+          <a href="#model">2. Five-factor cycle model</a>
+          <a href="#scores">3. Scores, quadrants, narratives</a>
+          <a href="#data">4. Sources & update pipeline</a>
+          <a href="#limits">5. Key constraints</a>
+          <a href="#extend">6. Extensibility</a>
+        </nav>
+
+        <div class="prose">
+          <h2 id="tiers">1. Three indicator tiers</h2>
+          <p>
+            Chinese macro data is <strong>authoritative but slow in official form, and high-frequency but noisy in market form</strong>. Mix them in one table and you either mistake daily swings for trends or miss turning points.
+            MacroChina therefore splits its {total} indicators into three tiers: <strong>Featured</strong> anchors the narrative, <strong>Special</strong> leads and validates it, and <strong>Synthetic</strong> compresses scattered signals into comparable scores.
+          </p>
+          <div class="method-cards">
+            {
+              tierDefs.map((tier) => (
+                <div class="method-tier" style={`--tier-color:${tier.color}`}>
+                  <h3>{tier.labelEn}</h3>
+                  <div class="en">{tier.en} · {tier.count} series</div>
+                  <p>{tier.descEn}</p>
+                </div>
+              ))
+            }
+          </div>
+          <p class="mt-18">
+            All three tiers share one metadata schema: <code>tier</code>, <code>category</code>, <code>frequency</code>, <code>unit</code>, <code>source</code>,
+            <code>methodology</code>, with <code>inputs</code> and <code>formula</code> added for composites. The explorer, detail pages, Special Watch and Report Studio are all driven by this registry, so a new indicator needs no page code.
+          </p>
+          <div class="callout teal">
+            <strong>Why not “YoY is everything”:</strong> annual growth is heavily distorted by base effects, and release frequencies and lags differ across series. The platform keeps the latest level, the change vs prior (pp for rates), the change vs year-ago, a rolling Z-score and a five-year percentile so that “level” and “change” are read separately.
+          </div>
+
+          <h2 id="model">2. Five-factor cycle model</h2>
+          <p>
+            Indicators are grouped into five factors; within each factor weighted component <strong>Z-scores</strong> are combined and mapped to a 0–100 score, and the composite is a weighted average of four factors.
+            Standardization uses a <strong>rolling window</strong> of at most {model?.zWindowMonths ?? 60} and at least {model?.zMinMonths ?? 24} months, with values clipped at ±{model?.zClip ?? 2.5};
+            scores map as <code>50 + 15 × Z, clipped to 0–100</code>.
+          </p>
+          {
+            factorWeights.length > 0 && (
+              <div class="weight-grid">
+                {factorWeights.map((f) => (
+                  <div class="weight-card">
+                    <h4>{f.labelEn}</h4>
+                    {f.items.map(([id, v]) => (
+                      <div class="weight-row">
+                        <span>{shortName(id, "en")}</span>
+                        <span class="w">{Math.round(v * 100)}%</span>
+                      </div>
+                    ))}
+                    <div class="weight-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px">
+                      <span class="muted">Direction</span>
+                      <span class="muted" style="font-size:11px">{f.descEn}</span>
+                    </div>
+                  </div>
+                ))}
+                <div class="weight-card">
+                  <h4>Composite weights</h4>
+                  {compositeItems.map(([key, v]) => (
+                    <div class="weight-row">
+                      <span>{factorLabelOf(key, "en")}</span>
+                      <span class="w">{Math.round(v * 100)}%</span>
+                    </div>
+                  ))}
+                  <div class="weight-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px">
+                    <span class="muted">Note</span>
+                    <span class="muted" style="font-size:11px">Prices do not enter the composite; they form the vertical axis of the quadrant</span>
+                  </div>
+                </div>
+              </div>
+            )
+          }
+          <div class="formula-block">
+            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ?? 60}…t−1) ) / std(x, t−{model?.zWindowMonths ?? 60}…t−1)</div>
+            <div><span class="hl">score</span> = clamp( 50 + 15 × z, 0, 100 )</div>
+            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp; (sum over components available in t; missing ones dropped and weights renormalized)</div>
+            <div><span class="hl">composite</span> = 0.35·Growth + 0.30·Credit + 0.20·External + 0.15·Liquidity</div>
+          </div>
+          <p class="mt-18">
+            <strong>No look-ahead:</strong> the mean and standard deviation for period t use only data up to t−1; the current value is excluded and full-sample statistics are never used.
+            Historical scores are therefore not flattered by hindsight: reading 2020 or 2022 shows the judgement possible with information available then.
+          </p>
+          <div class="callout">
+            <strong>Missing data:</strong> if a component is missing in the current month (e.g. the TSF increment source lags), its old value is never carried forward; it is dropped from the weighted average and remaining weights are renormalized.
+            If factor coverage falls below the threshold (<code>minCoverage</code>), the factor is empty for that month and the composite is recomputed from the remaining factors.
+          </div>
+
+          <h2 id="scores">3. Scores, quadrants and narratives</h2>
+          <p>
+            Quadrants split at zero on the growth Z-score (x-axis) and price Z-score (y-axis), placing each month in one of four states; price temperature is kept separate from the composite to avoid reading “higher prices” as “stronger economy”.
+          </p>
+          <table class="source-table">
+            <thead>
+              <tr><th>Quadrant</th><th>Rule</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              {
+                quadrantDefs.map((q) => (
+                  <tr>
+                    <td><span class="s-name">{q.labelEn}</span></td>
+                    <td><code>{q.ruleEn}</code></td>
+                    <td class="muted">{quadrants[q.id]?.descEn ?? quadrants[q.id]?.desc ?? ""}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+          <p class="mt-18">
+            <strong>Automated narratives</strong> are rule-based and call no generative model: first read the composite against 50 (≥52 strong, ≤48 weak, neutral in between), then find the strongest and weakest component in each factor,
+            and finally emit one templated paragraph for each of seven themes — growth, prices, credit, external, liquidity, cycle and risks. Every number in the text comes straight from the data file, so prose and charts always agree.
+          </p>
+          <p>
+            Each narrative carries <strong>risk and definition notes</strong>: which series are stale, which are derived, which are high-frequency noise. Stale indicators are down-weighted or dropped from scores and narratives and are never extrapolated as current readings.
+          </p>
+
+          <h2 id="data">4. Sources and update pipeline</h2>
+          <p>
+            All data comes from public channels. The pipeline fetches according to original release definitions and caches raw responses; when an upstream fails it falls back to the last successful cache and marks the series as “cache fallback” in pages and the manifest.
+            After official revisions, the latest release prevails.
+          </p>
+          <table class="source-table">
+            <thead>
+              <tr><th>Source</th><th>Cadence</th><th>Latest data</th><th>Status</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              {
+                sources.map((s) => (
+                  <tr>
+                    <td>
+                      <div class="s-name">{s.nameEn ?? s.name}</div>
+                      <div class="s-url">{s.url}</div>
+                    </td>
+                    <td>{cadenceEn[s.id] ?? "Per source release"}</td>
+                    <td class="num">{s.latestDate ?? "—"}</td>
+                    <td>
+                      <span class={`tag ${s.status === "live" ? "tag-live" : "tag-stale"}`}>{statusLabelEn[s.status] ?? s.status}</span>
+                    </td>
+                    <td class="muted">{s.noteEn ?? s.note}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+          {
+            sources.length === 0 && (
+              <div class="callout red">No data file found. Run <code>npm run sync</code> in the repository root to generate <code>data/macro-china.json</code>.</div>
+            )
+          }
+          <h3>Update chain</h3>
+          <p>
+            The pipeline is a zero-dependency Node script that runs: <strong>fetch</strong> (per-source adapters) → <strong>transform</strong> (definition alignment, composite construction) → <strong>score</strong> (five factors and quadrants) →
+            <strong>enrich</strong> (latest, changes, YoY, Z, percentile, sparkline, stale flags) → <strong>narrate</strong> (rule engine) → <strong>validate</strong> (contract checks) → <strong>write</strong> (dataset, manifest, snapshot).
+          </p>
+          <div class="formula-block">
+            <div><span class="hl">npm run sync</span> &nbsp;# fetch → transform → score → narrate → validate → write data/</div>
+            <div><span class="hl">npm test</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# stats unit tests + dataset contract tests</div>
+            <div><span class="hl">cd web &amp;&amp; npm run build</span> &nbsp;# build the static site into web/dist</div>
+          </div>
+          <p class="mt-18">
+            At build time <code>data/macro-china.json</code> and <code>data/manifest.json</code> are emitted as static endpoints and React islands read the same file in the browser;
+            daily snapshots live in <code>data/snapshots/</code> for replaying any given day. A scheduled GitHub Actions job syncs and rebuilds after weekday closes and around monthly data releases.
+          </p>
+          <h3>Timing and staleness rules</h3>
+          <ul>
+            <li><strong>Data date</strong> (asOfDate): the maximum latest-available date across sources — the last trading day for market series, the latest release month for monthly series.</li>
+            <li><strong>Score month</strong> (asOfMonth): the latest month with essentially complete official data; the score series is shown from {model?.regimeStart ?? "2023-01"}.</li>
+            <li><strong>Stale flag</strong>: monthly indicators 3+ months behind the official data month, quarterly 4+ months behind, and daily market series more than 7 days old are flagged stale with a reason.</li>
+            <li><strong>Cut-off</strong>: market data is truncated at the current Beijing date on fetch so future dates never leak in.</li>
+          </ul>
+
+          <h2 id="limits">5. Key constraints</h2>
+          <div class="callout red">
+            <strong>Definition discipline:</strong> the platform does not recompute custom definitions to fit a conclusion. GDP uses cumulative YoY, retail sales and FAI derive YoY from cumulative levels, home prices use the 70-city MoM and average YoY — all written into each indicator's <code>methodology</code> field, never hidden.
+          </div>
+          <ul>
+            <li><strong>TSF stock is derived:</strong> the official monthly increment source lags by several months and excludes the stock. The platform anchors on PBoC Financial Statistics Report stock and YoY levels and back/forward-fills with monthly increments to build a continuous series; derived values are labelled in names, descriptions and detail pages and recalibrated as official data updates.</li>
+            <li><strong>Revisions do not rewrite past judgements:</strong> after an official revision, new snapshots reflect the latest definitions; old snapshots keep the original version for comparison.</li>
+            <li><strong>Composites are not official data:</strong> factor scores, credit impulse, real rate, diffusion index and relative fiscal stance are computed from public data with explicit formulas — platform views, not statistical releases.</li>
+            <li><strong>High-frequency data only validates:</strong> single-day moves in futures, FX and yields are not trends; they enter factors as monthly averages or 3-month changes.</li>
+            <li><strong>Not investment advice:</strong> {notesEn[notesEn.length - 1] ?? notes[notes.length - 1] ?? "Narratives and composite scores are generated by rules for personal research only and are not investment advice."}</li>
+            <li><strong>External dependency risk:</strong> sources are public pages and APIs that may throttle, change or go down; in that case the pipeline falls back to cache with a clear label — better old-but-true data than fake fills.</li>
+          </ul>
+
+          <h2 id="extend">6. Extensibility</h2>
+          <p>The platform is organised as registry + adapters + transforms, so most additions touch a single place:</p>
+          <div class="formula-block">
+            <div>MacroChina/</div>
+            <div>├─ pipeline/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# zero-dependency Node pipeline</div>
+            <div>│ &nbsp;├─ registry.mjs &nbsp;&nbsp;&nbsp;# indicator registry: 40 series, tiers, categories, sources, formulas</div>
+            <div>│ &nbsp;├─ sources/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# source adapters (Eastmoney / Sina &amp; ChinaBond / MOFCOM / PBoC)</div>
+            <div>│ &nbsp;├─ transforms/ &nbsp;&nbsp;&nbsp;# alignment → composites → five-factor scores → enrichment → narratives</div>
+            <div>│ &nbsp;├─ anchors.mjs &nbsp;&nbsp;&nbsp;&nbsp;# official stock anchors (TSF)</div>
+            <div>│ &nbsp;└─ sync.mjs &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# sync entry + validation + writes</div>
+            <div>├─ data/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# data products (json / manifest / daily snapshots)</div>
+            <div>└─ web/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Astro + React islands + ECharts static site</div>
+          </div>
+          <ul>
+            <li><strong>Add an official indicator:</strong> add a definition in <code>registry.mjs</code> (plus a mapping line in <code>sources/eastmoney.mjs</code> if Eastmoney already carries the report), add normalization in <code>transforms/series.mjs</code>, then re-sync; pages and reports pick it up automatically.</li>
+            <li><strong>Add a data source:</strong> implement an adapter returning <code>&#123; data, fromCache, cachedAt &#125;</code> wrapped in <code>withCache</code>; nothing downstream needs to know where it came from.</li>
+            <li><strong>Change the model:</strong> weights live in the <code>MODEL</code> constant; a new factor needs one weight table and one <code>weightedAverage</code> call, while quadrant rules stay on the growth/price axes.</li>
+            <li><strong>Add a report template:</strong> register it in <code>TEMPLATES</code> and <code>SECTION_DEFS</code> in <code>web/src/lib/report.ts</code> and Report Studio gains another option.</li>
+          </ul>
+          <div class="callout teal">
+            Version {meta?.version ?? "0.1"} is deliberately <strong>backend-free, database-free and fully static</strong>: data is versioned as files, the front end can be hosted on any static host or CDN, and the whole dataset can be handed to someone else to reproduce.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
