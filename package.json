@@ -7,7 +7,7 @@
   "scripts": {
     "sync": "node pipeline/sync.mjs",
     "test": "node --test \"pipeline/test/*.test.mjs\"",
-    "prebuild": "npm --prefix web install --no-audit --no-fund",
+    "prebuild": "node pipeline/ensure-web-deps.mjs",
     "build": "npm --prefix web run build",
     "dev": "npm --prefix web run dev",
     "preview": "npm --prefix web run preview",

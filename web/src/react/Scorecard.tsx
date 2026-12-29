@@ -13,10 +13,13 @@ export default function Scorecard() {
   const view = useMemo(() => {
     if (!research) return null;
     const hits = hitRate(research.ledger);
-    const active = research.signals.filter((s) => s.claim.status === "active");
+    const active = research.signals.filter((s) => s.claim.status === "active" && !s.current?.stale);
     const resolved = research.ledger.filter((e) => e.resolved);
     const avgExcess = resolved.length
-      ? resolved.reduce((a, e) => a + ((e.returnPct ?? 0) - e.benchmarkMedian), 0) / resolved.length
+      ? resolved.reduce(
+          (a, e) => a + (e.direction || 1) * ((e.returnPct ?? 0) - (e.benchmarkMean ?? e.benchmarkMedian ?? 0)),
+          0,
+        ) / resolved.length
       : null;
     return { hits, active, resolved, avgExcess };
   }, [research]);
@@ -42,8 +45,8 @@ export default function Scorecard() {
               <h1>{zh ? "信号契约与台账" : "Signal contracts and ledger"}</h1>
               <p className="lead">
                 {zh
-                  ? "每个信号固定指标、状态阈值、发布滞后、持有期、主资产与失效条件。每月同步写入当前判断，到期按实际收益与同一样本期基线中位数结算，已写入的条目不再修改。"
-                  : "Each signal fixes its indicator, thresholds, publication lag, horizon, primary asset and falsifier. Every sync records the current claim; on maturity it is settled against realised returns and the same-sample baseline median."}
+                  ? "每个信号固定指标、状态阈值、发布滞后、持有期、主资产与代码化失效条件。仅在月末最后交易日收盘确认后写入当前判断，到期月完整结束后按建仓时非本状态补集均值基准结算，已写入条目不再修改。"
+                  : "Each signal fixes its indicator, thresholds, publication lag, horizon, primary asset and coded falsifier. Claims are written only after confirmed month-end close and settled after the maturity month completes against the complement-mean benchmark frozen at entry; entries are never rewritten."}
               </p>
             </div>
             <div className="page-hero-stats">
@@ -71,8 +74,8 @@ export default function Scorecard() {
               <h2>{zh ? "信号契约" : "Contracts"}</h2>
               <span className="sh-note">
                 {zh
-                  ? `样本少于 ${research.meta.minSamples} 个不出具结论；条件收益相对同一样本期无条件基线`
-                  : `Fewer than ${research.meta.minSamples} samples yields no call; conditional returns are relative to the same-sample baseline`}
+                  ? `代表相位样本少于 ${research.meta.minSamples} 个不出具结论；均值差与 Welch t 对比非本状态补集，无条件基线并列展示`
+                  : `No directional call when representative-phase n < ${research.meta.minSamples}; mean difference and Welch t compare against the non-state complement, with unconditional baseline shown alongside`}
               </span>
             </div>
           </div>
@@ -80,6 +83,16 @@ export default function Scorecard() {
           <div style={{ display: "grid", gap: 8 }}>
             {research.signals.map((s) => {
               const ev = s.claim.evidence;
+              const fs = s.claim.falsifierStatus ?? null;
+              const fsBadge = !fs
+                ? null
+                : fs.status === "pass"
+                  ? { cls: "tag tag-live", text: zh ? "失效检验：通过" : "Falsifier: pass" }
+                  : fs.status === "warning"
+                    ? { cls: "tag tag-stale", text: zh ? "失效检验：预警" : "Falsifier: warning" }
+                    : fs.status === "breached"
+                      ? { cls: "tag tag-breach", text: zh ? "触发失效" : "Falsifier breached" }
+                      : { cls: "tag tag-neutral", text: zh ? `失效检验：积累中 ${fs.ledgerSettled}/${fs.minSettled}` : `Falsifier: ${fs.ledgerSettled}/${fs.minSettled} settled` };
               return (
                 <article className="panel" id={s.id} key={s.id}>
                   <div className="panel-head">
@@ -91,6 +104,10 @@ export default function Scorecard() {
                       ) : (
                         <span className="tag tag-stale">{zh ? "无状态" : "No state"}</span>
                       )}
+                      {s.current?.stale && (
+                        <span className="tag tag-stale">{zh ? "数据滞后" : "Stale data"}</span>
+                      )}
+                      {fsBadge && <span className={fsBadge.cls}>{fsBadge.text}</span>}
                     </div>
                     <span className="hint">
                       {s.indicator} · lag {s.lagMonths}M · {zh ? s.claim.assetName : s.claim.assetNameEn} · {s.claim.horizonMonths}M
@@ -100,29 +117,38 @@ export default function Scorecard() {
                     <p className="claim-text">{zh ? s.claim.text : s.claim.textEn ?? s.claim.text}</p>
                     <div className="mapping-grid" style={{ marginTop: 8 }}>
                       <div className="mapping-cell">
-                        <div className="m-label">{zh ? "条件中位" : "Cond. median"}</div>
-                        <div className={`m-val ${directionClass(ev?.median ?? null)}`}>{ev ? fmtSigned(ev.median, 2) : "—"}</div>
-                        <div className="m-sub">{zh ? "样本" : "n"} {ev?.n ?? "—"}</div>
+                        <div className="m-label">{zh ? "条件均值" : "Cond. mean"}</div>
+                        <div className={`m-val ${directionClass(ev?.mean ?? null)}`}>{ev ? fmtSigned(ev.mean, 2) : "—"}</div>
+                        <div className="m-sub">{zh ? "中位" : "Median"} {ev ? fmtSigned(ev.median, 2) : "—"} · n {ev?.n ?? "—"}</div>
                       </div>
                       <div className="mapping-cell">
-                        <div className="m-label">{zh ? "无条件基线中位" : "Baseline median"}</div>
-                        <div className="m-val">{ev ? fmtSigned(ev.baselineMedian, 2) : "—"}</div>
-                        <div className="m-sub">{zh ? "胜率" : "Win rate"} {ev?.baselineWinRate === null || ev?.baselineWinRate === undefined ? "—" : `${fmtPlain(ev.baselineWinRate, 1)}%`}</div>
+                        <div className="m-label">{zh ? "补集均值（非本状态）" : "Complement mean"}</div>
+                        <div className="m-val">{ev ? fmtSigned(ev.complementMean ?? null, 2) : "—"}</div>
+                        <div className="m-sub">{zh ? "全样本基线中位" : "Uncond. median"} {ev ? fmtSigned(ev.baselineMedian, 2) : "—"}</div>
                       </div>
                       <div className="mapping-cell">
-                        <div className="m-label">{zh ? "超额中位" : "Excess median"}</div>
-                        <div className={`m-val ${directionClass(ev?.excessMedian ?? null)}`}>{ev ? fmtSigned(ev.excessMedian, 2) : "—"}</div>
-                        <div className="m-sub">t = {ev?.t ?? "—"}</div>
+                        <div className="m-label">{zh ? "均值差 vs 补集" : "Mean diff vs comp."}</div>
+                        <div className={`m-val ${directionClass(ev?.diffMean ?? null)}`}>{ev ? fmtSigned(ev.diffMean ?? null, 2) : "—"}</div>
+                        <div className="m-sub">Welch t = {ev?.t ?? "—"}{ev?.t !== null && ev?.t !== undefined && Math.abs(ev.t) >= 2 ? (zh ? "（|t|≥2）" : " (|t|≥2)") : ""}</div>
                       </div>
                       <div className="mapping-cell">
                         <div className="m-label">{zh ? "状态胜率" : "State win rate"}</div>
                         <div className="m-val">{ev ? `${fmtPlain(ev.winRate, 1)}%` : "—"}</div>
-                        <div className="m-sub">{s.claim.status === "active" ? (zh ? "达到样本门槛" : "Testable") : zh ? "样本不足" : "Thin sample"}</div>
+                        <div className="m-sub">
+                          {zh ? "基线胜率" : "Base"} {ev?.baselineWinRate === null || ev?.baselineWinRate === undefined ? "—" : `${fmtPlain(ev.baselineWinRate, 1)}%`} · {s.claim.status === "active" ? (zh ? "样本达标" : "n ok") : zh ? "样本不足" : "Thin n"}
+                        </div>
                       </div>
                     </div>
                     <div className="callout" style={{ marginTop: 8 }}>
                       <strong>{zh ? "失效条件：" : "Falsifier: "}</strong>
                       {zh ? s.claim.falsifier : s.claim.falsifierEn ?? s.claim.falsifier}
+                      {fs && fs.ledgerSettled > 0 && (
+                        <div className="m-sub" style={{ marginTop: 4 }}>
+                          {zh
+                            ? `当前台账实测：已结算 ${fs.ledgerSettled} 笔（命中 ${fs.ledgerHits} 笔，命中率 ${fs.ledgerHitRate}%），方向调整平均超额 ${fmtSigned(fs.ledgerAvgExcess, 2)}。`
+                            : `Current ledger: ${fs.ledgerSettled} settled (${fs.ledgerHits} hits, ${fs.ledgerHitRate}%), mean direction-adjusted excess ${fmtSigned(fs.ledgerAvgExcess, 2)}.`}
+                        </div>
+                      )}
                     </div>
                     <div style={{ marginTop: 8, display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11.5 }}>
                       <a href={`/mapping?signal=${s.id}`}>{zh ? "在资产映射中查看该信号 →" : "Open in asset mapping →"}</a>
@@ -146,8 +172,8 @@ export default function Scorecard() {
               <h2>{zh ? "台账" : "Ledger"}</h2>
               <span className="sh-note">
                 {zh
-                  ? `共 ${research.ledger.length} 条，已结算 ${resolved.length} 条，已结算平均超额 ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`
-                  : `${research.ledger.length} entries, ${resolved.length} resolved, average excess ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`}
+                  ? `共 ${research.ledger.length} 条，已结算 ${resolved.length} 条，已结算方向调整平均超额 ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`
+                  : `${research.ledger.length} entries, ${resolved.length} resolved, direction-adjusted avg excess ${avgExcess === null ? "—" : fmtSigned(avgExcess, 2)}`}
               </span>
             </div>
           </div>
@@ -163,7 +189,7 @@ export default function Scorecard() {
                     <th>{zh ? "资产" : "Asset"}</th>
                     <th>{zh ? "持有期" : "H"}</th>
                     <th>{zh ? "方向" : "Dir"}</th>
-                    <th>{zh ? "基线中位" : "Base med."}</th>
+                    <th>{zh ? "结算基准" : "Benchmark"}</th>
                     <th>{zh ? "入场" : "Entry"}</th>
                     <th>{zh ? "结算" : "Resolve"}</th>
                     <th>{zh ? "实际收益" : "Return"}</th>
@@ -180,7 +206,7 @@ export default function Scorecard() {
                       <td>{zh ? e.assetName : e.assetNameEn ?? e.assetName}</td>
                       <td>{e.horizonMonths}M</td>
                       <td>{e.direction > 0 ? (zh ? "高于基线" : "Beat") : zh ? "低于基线" : "Lag"}</td>
-                      <td>{fmtSigned(e.benchmarkMedian, 2)}</td>
+                      <td title={`${zh ? "全样本基线中位" : "Unconditional median"}: ${fmtSigned(e.benchmarkMedian, 2)}`}>{fmtSigned(e.benchmarkMean ?? e.benchmarkMedian, 2)}</td>
                       <td>{e.entryDate ?? "—"}</td>
                       <td>{e.resolveDate ?? "—"}</td>
                       <td className={directionClass(e.returnPct)}>{e.resolved ? fmtSigned(e.returnPct, 2) : "—"}</td>
@@ -195,13 +221,20 @@ export default function Scorecard() {
                   ))}
                 </tbody>
               </table>
+              {!research.ledger.length && (
+                <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>
+                  {zh
+                    ? "台账暂无记录：只有在月末最后一个交易日收盘确认后才会写入当月判断（月中同步不写入、不提前锁定），到期月完整结束后自动结算。"
+                    : "No ledger entries yet: claims are written only after the last trading day of the month is confirmed at close, and settled only once the maturity month has fully completed."}
+                </p>
+              )}
             </div>
           </div>
           <div className="callout" style={{ marginTop: 8 }}>
             <strong>{zh ? "结算规则：" : "Settlement: "}</strong>
             {zh
-              ? "方向为正时，到期实际收益高于基线中位数记为命中，方向为负相反。台账保存在 data/claim-ledger.json，随代码版本化。"
-              : "For a positive direction a claim hits when the realised return exceeds the baseline median, reversed for a negative direction. Stored in data/claim-ledger.json and versioned with the code."}
+              ? "方向由建仓时“条件均值 − 补集均值”的符号决定（与 Welch t 同号）：direction 为正时实际收益高于建仓时冻结的非本状态补集均值（benchmarkMean）记为命中，为负则相反；方向调整平均超额 = direction ×（实际收益 − 结算基准），方向一致时恒为正贡献。台账保存在 data/claim-ledger.json，随代码版本化，事后不改写，不补写历史月份。"
+              : "Direction is set by the sign of conditional mean minus complement mean at entry (same sign as Welch t). A positive direction hits when realised return exceeds the complement mean frozen at entry (benchmarkMean), and vice versa for a negative direction; direction-adjusted excess = direction × (return − settlement benchmark). Stored in data/claim-ledger.json, versioned, never rewritten or backfilled."}
           </div>
         </div>
       </section>

@@ -77,8 +77,30 @@ function scoreFromZ(z) {
   return round(clamp(50 + 15 * z, 0, 100), 1);
 }
 
+/** 0 阈值下的四象限划分（缓冲带未生效时的原始象限）。 */
+export function quadrantForAxes(growthZ, priceZ) {
+  if (growthZ >= 0 && priceZ >= 0) return "reflation";
+  if (growthZ >= 0) return "recovery";
+  if (priceZ >= 0) return "stagflation";
+  return "slowdown";
+}
+
 /**
- * 五因子月度评分与周期象限。全部使用滚动窗口（无前视），缺失分项自动降权。
+ * 象限滞回（hysteresis）缓冲：相对上一确认象限，任一坐标轴反向突破 ±band 才确认切换；
+ * 轴附近 ±band 内的往复抖动维持上一象限，避免单月在 0 轴上下频繁翻转。
+ */
+export function applyQuadrantHysteresis(growthZ, priceZ, prevQuadrant, band = 0.15) {
+  const q0 = quadrantForAxes(growthZ, priceZ);
+  if (!prevQuadrant || !REGIME_QUADRANTS[prevQuadrant] || band <= 0 || q0 === prevQuadrant) return q0;
+  const prevGrowthSign = prevQuadrant === "reflation" || prevQuadrant === "recovery" ? 1 : -1;
+  const prevPriceSign = prevQuadrant === "reflation" || prevQuadrant === "stagflation" ? 1 : -1;
+  const growthFlipped = growthZ * prevGrowthSign < -band;
+  const priceFlipped = priceZ * prevPriceSign < -band;
+  return growthFlipped || priceFlipped ? q0 : prevQuadrant;
+}
+
+/**
+ * 五因子月度评分与周期象限。滚动窗口仅用截至当月的已发布数据（无前视）；缺失分项按最低覆盖度 0.6 剔除降权。
  * @param {Record<string, Array<[string, number]>>} series
  * @param {{gdpTtm?: Array<[string, number]>}} internals
  */
@@ -103,7 +125,6 @@ export function buildScores(series, internals) {
     "house_price_yoy_avg",
     "credit_impulse",
     "sf_m2_scissors",
-    "fiscal_relative_strength",
   ]) {
     raw[id] = toMonthMap(series[id]);
   }
@@ -126,10 +147,13 @@ export function buildScores(series, internals) {
     raw.rmb_loan_3m.set(mk, vals.every((v) => Number.isFinite(v)) ? vals.reduce((a, b) => a + b, 0) : null);
   }
 
-  // 10Y 国债收益率：每月最后一个交易日
+  // 10Y 国债收益率与 Shibor 1W：每月最后一个交易日
   const y10Map = new Map();
   for (const [date, value] of series.cgb_10y ?? []) y10Map.set(monthKey(date), value);
   raw.cgb_10y = y10Map;
+  const shibor1wMap = new Map();
+  for (const [date, value] of series.shibor_1w ?? []) shibor1wMap.set(monthKey(date), value);
+  raw.shibor_1w = shibor1wMap;
 
   // 沪铜：月均价同比
   const copperAvg = monthAverageMap(series.copper_futures ?? []);
@@ -176,9 +200,9 @@ export function buildScores(series, internals) {
     "sf_m2_scissors",
     "cgb_10y",
     "real_rate_10y",
-    "fiscal_relative_strength",
+    "shibor_1w",
   ]) {
-    const invert = id === "usdcnh_3m" || id === "cgb_10y" || id === "real_rate_10y";
+    const invert = id === "usdcnh_3m" || id === "cgb_10y" || id === "real_rate_10y" || id === "shibor_1w";
     const map = raw[id];
     z[id] = rollingZMap(map, months, { ...MODEL, invert });
   }
@@ -216,10 +240,8 @@ export function buildScores(series, internals) {
     );
     if ([growthZ, priceZ, creditZ, externalZ, liquidityZ, compositeZ].some((v) => v === null)) continue;
 
-    let quadrant = "slowdown";
-    if (growthZ >= 0 && priceZ >= 0) quadrant = "reflation";
-    else if (growthZ >= 0) quadrant = "recovery";
-    else if (priceZ >= 0) quadrant = "stagflation";
+    const quadrantRaw = quadrantForAxes(growthZ, priceZ);
+    const quadrant = applyQuadrantHysteresis(growthZ, priceZ, history.at(-1)?.quadrant ?? null, MODEL.quadrantBand ?? 0.2);
 
     history.push({
       date: `${mk}-01`,
@@ -230,6 +252,8 @@ export function buildScores(series, internals) {
       externalZ: round(externalZ, 2),
       liquidityZ: round(liquidityZ, 2),
       compositeZ: round(compositeZ, 2),
+      cpiZ: round(z.cpi_yoy.get(mk), 2),
+      ppiZ: round(z.ppi_yoy.get(mk), 2),
       growthScore: scoreFromZ(growthZ),
       priceScore: scoreFromZ(priceZ),
       creditScore: scoreFromZ(creditZ),
@@ -237,6 +261,7 @@ export function buildScores(series, internals) {
       liquidityScore: scoreFromZ(liquidityZ),
       compositeScore: scoreFromZ(compositeZ),
       quadrant,
+      quadrantRaw,
       quadrantLabel: REGIME_QUADRANTS[quadrant].label,
     });
   }
@@ -268,6 +293,7 @@ export function buildScores(series, internals) {
       prev,
       history,
       quadrants: REGIME_QUADRANTS,
+      quadrantBand: MODEL.quadrantBand ?? 0.2,
     },
     z,
   };

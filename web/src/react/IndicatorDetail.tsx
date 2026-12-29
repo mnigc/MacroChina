@@ -15,6 +15,7 @@ import {
   indMethod,
   indName,
   indShort,
+  prevRefLabel,
   labelOf,
 } from "../lib/format";
 import { useLang } from "../lib/i18n";
@@ -71,25 +72,25 @@ function insightOf(ind: Indicator, data: Dataset, lang: Lang): string[] {
         : "";
   out.push(
     zh
-      ? `最新读数 ${valueWithUnit(ind, ind.latest, lang)}（${fmtDate(ind.latestDate, ind.frequency)}），较前值 ${chg.text}，处于近 5 年 ${pct} 分位，位置${trendLabel(ind, lang)}。${yoyPart}`
-      : `Latest reading ${valueWithUnit(ind, ind.latest, lang)} (${fmtDate(ind.latestDate, ind.frequency)}), ${chg.text} vs prior, in the ${pct} percentile of the past five years, trend ${trendLabel(ind, lang).toLowerCase()}.${yoyPart}`,
+      ? `最新读数 ${valueWithUnit(ind, ind.latest, lang)}（${fmtDate(ind.latestDate, ind.frequency)}），较${prevRefLabel(ind, lang)} ${chg.text}，处于近 5 年 ${pct} 分位，位置${trendLabel(ind, lang)}。${yoyPart}`
+      : `Latest reading ${valueWithUnit(ind, ind.latest, lang)} (${fmtDate(ind.latestDate, ind.frequency)}), ${chg.text} vs ${prevRefLabel(ind, lang)} in the ${pct} percentile of the past five years, trend ${trendLabel(ind, lang).toLowerCase()}.${yoyPart}`,
   );
-  if (ind.tier === "synthetic" && ind.inputs?.length) {
+  if (ind.inputs?.length) {
     const parts = ind.inputs.map((id) => {
       const sub = data.indicators.find((i) => i.id === id);
       return sub ? `${indShort(sub, lang)} ${valueWithUnit(sub, sub.latest, lang)}` : id;
     });
     out.push(
       zh
-        ? `合成输入：${parts.join("；")}。分项缺失时模型自动剔除并重新归一化权重，避免用旧值“填充”。`
-        : `Synthetic inputs: ${parts.join("; ")}. When a component is missing the model drops it and renormalizes the weights instead of carrying the old value forward.`,
+        ? `合成输入：${parts.join("；")}。分项缺失时不用旧值填充；可用权重低于最低覆盖门槛（默认 60%）时不产出合成值，达到门槛才按可用权重归一化。`
+        : `Synthetic inputs: ${parts.join("; ")}. Missing inputs are never filled with old values; below the minimum weight coverage threshold (default 60%) the composite is left blank rather than renormalized.`,
     );
   }
-  if (ind.tier === "special") {
+  if (ind.frequency === "daily") {
     out.push(
       zh
-        ? "高频或市场交易型指标，用于对官方月度读数做先行与交叉验证；单日或单月波动不构成趋势判断。"
-        : "A high-frequency or market-traded series, used to lead and cross-check official monthly readings; a single day or month is not a trend.",
+        ? "日频行情或资金报价指标，用于对官方月度读数做交叉验证与边际跟踪；单日或单月波动不构成趋势判断。"
+        : "A daily market or funding quote series used to cross-check official monthly readings; a single day or month is not a trend.",
     );
   }
   if (ind.stale) {
@@ -123,7 +124,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
     if (related.length < 3) {
       for (const cand of data.indicators) {
         if (related.length >= 3) break;
-        if (cand.id !== ind.id && cand.tier === ind.tier && !related.some((r) => r.id === cand.id)) related.push(cand);
+        if (cand.id !== ind.id && (ind.domain ? cand.domain === ind.domain : cand.category === ind.category) && !related.some((r) => r.id === cand.id)) related.push(cand);
       }
     }
     return { ind, activeRange, sliced, related };
@@ -139,8 +140,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
 
   const { ind, activeRange, sliced, related } = view;
   const chg = changeView(ind, lang);
-  const tierColor: Record<string, string> = { featured: P.red, special: P.gold, synthetic: P.teal };
-  const color = tierColor[ind.tier] ?? P.red;
+  const color = data.meta.domains?.find((d) => d.id === ind.domain)?.color ?? P.red;
   const threshold = thresholdOf(ind, lang);
   const pct = ind.percentile;
   const catLabel = labelOf(data.meta.categories[ind.category] ?? { label: ind.category }, lang);
@@ -322,7 +322,7 @@ export default function IndicatorDetail({ id }: { id: string }) {
         <div className="detail-stat">
           <div className="k">{zh ? "较前值" : "Vs prior"}</div>
           <div className={`v ${chg.dir}`}>{deltaText}</div>
-          <div className="s">{chg.detail || (zh ? `前值 ${fmtNumber(ind.prev, precisionOf(ind))}` : `Prior ${fmtNumber(ind.prev, precisionOf(ind))}`)}</div>
+          <div className="s">{chg.detail || (zh ? `${prevRefLabel(ind, lang)} ${fmtNumber(ind.prev, precisionOf(ind))}` : `Prior ${fmtNumber(ind.prev, precisionOf(ind))}`)}</div>
         </div>
         <div className="detail-stat">
           <div className="k">{zh ? "较上年同期" : "Vs year-ago"}</div>

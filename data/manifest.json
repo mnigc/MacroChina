@@ -1,13 +1,13 @@
 {
   "name": "MacroChina",
   "version": "0.2.0",
-  "generatedAt": "2026-12-29T13:08:45.129Z",
+  "generatedAt": "2026-12-29T14:07:36.621Z",
   "asOfDate": "2026-12-29",
   "asOfMonth": "2026-11",
-  "indicatorCount": 50,
+  "indicatorCount": 56,
   "tierCounts": {
-    "featured": 19,
-    "special": 9,
+    "featured": 23,
+    "special": 11,
     "synthetic": 22
   },
   "sources": [
@@ -21,6 +21,7 @@
       "status": "live",
       "cachedAt": null,
       "error": null,
+      "partialErrors": [],
       "nameEn": "Eastmoney Data Center · Macro releases",
       "publisherEn": "National Bureau of Statistics / PBoC / GAC / MOF (via Eastmoney)",
       "noteEn": "GDP, CPI, PPI, PMI, money supply, credit, industrial value added, FAI, retail sales, trade, FX and gold reserves, fiscal revenue, consumer confidence."
@@ -56,51 +57,79 @@
     },
     {
       "id": "mofcom",
-      "name": "商务部数据 · 社会融资规模增量",
+      "name": "商务部数据 · 社会融资规模增量（历史段）",
       "publisher": "商务部数据中心（转载中国人民银行口径）",
       "url": "https://data.mofcom.gov.cn/gnmy/shrzgm.shtml",
-      "note": "历史月度增量；更新存在滞后，最新月份以人民银行金融统计数据报告为准。",
+      "note": "提供精确到亿元的历史月度增量（更新滞后数月）；其截止月之后的连续月份由人民银行《金融统计数据报告》累计增量逐月差分续接，不再存在断月。",
       "latestDate": "2026-04-01",
       "status": "live",
       "cachedAt": null,
       "error": null,
-      "nameEn": "MOFCOM Data · TSF flow",
+      "nameEn": "MOFCOM Data · TSF flow (history)",
       "publisherEn": "MOFCOM (PBoC data)",
-      "noteEn": "Monthly total social financing flow; lags the official release by several months."
+      "noteEn": "Exact monthly TSF flow history (lags by months); months after its cutoff are extended continuously from PBoC cumulative-flow differences."
     },
     {
       "id": "pbc",
       "name": "中国人民银行 · 金融统计数据报告",
-      "publisher": "中国人民银行",
-      "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html",
-      "note": "仅取最新一期报告中的社融存量、同比与 M2 作为“官方锚点”；历史序列由月度增量推算并单独标注。",
+      "publisher": "中国人民银行（调查统计司）",
+      "url": "https://www.pbc.gov.cn/diaochatongjisi/116219/116225/index.html",
+      "note": "抓取近期约 40 期报告，解析社融存量及同比、M2、累计与单月增量、住户与企事业中长期贷款累计增量；相邻月累计差分还原单月值，社融与历史精确序列无缝续接（中长期贷款不跨缺口差分）。（差分续接月数 7，重叠月对账最大差 78 亿元）",
       "latestDate": "2026-11-01",
       "status": "live",
       "cachedAt": null,
       "error": null,
       "nameEn": "PBoC · Financial Statistics Report",
       "publisherEn": "People's Bank of China",
-      "noteEn": "Official TSF stock and YoY, M2, parsed from the PBoC website as the stock anchor."
+      "noteEn": "Recent ~40 PBoC reports parsed for TSF stock, M2 and MLT loan YTD flows; adjacent-month YTD differences extend monthly flows without cross-gap interpolation."
     },
     {
       "id": "market-assets",
-      "name": "腾讯证券行情（指数 / ETF）",
-      "publisher": "中证指数公司 / 深交所 / 上交所",
-      "url": "https://gu.qq.com/",
-      "note": "A 股宽基与风格指数、十年国债 ETF、黄金 ETF 日线收盘价；指数为价格指数，ETF 为前复权价（含分红再投资），用于信号回测的资产映射。",
+      "name": "东方财富证券行情（ETF 全收益代理）",
+      "publisher": "东方财富（汇总沪深交易所行情）",
+      "url": "https://quote.eastmoney.com/",
+      "note": "资产回测与台账使用 ETF 前复权收盘价（含分红再投资）；腾讯行情作为备用源。指标库中的沪深300读数仍为官方价格指数（不含股息）。",
       "latestDate": "2026-12-29",
       "status": "live",
       "cachedAt": null,
       "error": null,
       "partialErrors": [],
-      "nameEn": "Tencent Securities · Indices and ETFs",
-      "publisherEn": "CSI / SSE / SZSE",
-      "noteEn": "A-share style indices, the 10Y CGB ETF and the gold ETF daily closes, used as asset-mapping backtest vehicles."
+      "nameEn": "Eastmoney Securities · Total-return ETF proxies",
+      "publisherEn": "Eastmoney (SSE / SZSE quotes)",
+      "noteEn": "Forward-adjusted ETF closes (dividends reinvested) for backtests and ledger; the CSI 300 macro indicator itself remains the official price index."
+    },
+    {
+      "id": "mof-fiscal",
+      "name": "财政部国库司 · 财政收支情况",
+      "publisher": "财政部",
+      "url": "https://gks.mof.gov.cn/tongjishuju/",
+      "note": "抓取财政部历年财政收支月度累计报告正文，解析一般公共预算支出累计同比、国有土地使用权出让收入累计同比与政府性基金预算支出累计同比（1—2 月合并期按正文累计期末月对齐）。",
+      "latestDate": "2026-11-01",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "Ministry of Finance · Fiscal Revenue & Expenditure",
+      "publisherEn": "Ministry of Finance (Treasury Department)",
+      "noteEn": "Monthly cumulative reports parsed directly from mof.gov.cn for general public budget expenditure and land-sale revenue YoY (and government fund expenditure)."
+    },
+    {
+      "id": "eastmoney-shibor",
+      "name": "全国银行间同业拆借中心 · Shibor",
+      "publisher": "全国银行间同业拆借中心（东方财富数据中心汇总）",
+      "url": "https://data.eastmoney.com/shibor/",
+      "note": "Shibor 1 周与 3 个月品种日度报价，用于刻画银行间短端资金价格松紧；接入流动性因子时取月末值并对利率变动取反向（下行=宽松）。",
+      "latestDate": "2026-12-29",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "nameEn": "Shibor (NIFC) via Eastmoney Data Center",
+      "publisherEn": "National Interbank Funding Center (via Eastmoney)",
+      "noteEn": "Daily Shibor 1W and 3M fixings for interbank liquidity pricing and the liquidity factor."
     }
   ],
   "pbcAnchor": {
     "title": "2026年11月金融统计数据报告",
-    "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026121415432414320/index.html",
+    "url": "https://www.pbc.gov.cn/diaochatongjisi/116219/116225/2026121417022052141/index.html",
     "date": "2026-11-01",
     "sfStock": 470.67,
     "sfStockYoy": 7,
@@ -117,23 +146,35 @@
     "title": "2026年4月金融统计数据报告",
     "url": "https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026051414253144700/index.html"
   },
+  "sfSplice": {
+    "mofcomLastMonth": "2026-04",
+    "extendedMonths": [
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "pbcLatestMonth": "2026-11",
+    "crossCheckOverlapCount": 7,
+    "crossCheckMaxDiffYi": 78
+  },
   "validation": {
     "ok": true,
     "errors": [],
-    "warnings": [
-      "sf_increment（社会融资规模增量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月",
-      "credit_momentum（信用脉冲 3 个月动量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
-    ],
+    "warnings": [],
     "checks": [
       {
         "name": "指标数量与注册表一致",
         "ok": true,
-        "detail": "数据 50 个 / 注册表 50 个"
+        "detail": "数据 56 个 / 注册表 56 个"
       },
       {
-        "name": "三层指标均有覆盖",
+        "name": "指标均绑定研究域",
         "ok": true,
-        "detail": "特色 19 / 特别 9 / 特殊 22"
+        "detail": "按研究域覆盖替代历史三层 tier 非空校验"
       },
       {
         "name": "周期评分历史充足",
@@ -157,28 +198,13 @@
       }
     ]
   },
-  "staleIndicators": [
-    {
-      "id": "sf_increment",
-      "name": "社会融资规模增量",
-      "nameEn": "Total Social Financing (flow)",
-      "latestDate": "2026-04-01",
-      "reason": "最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
-    },
-    {
-      "id": "credit_momentum",
-      "name": "信用脉冲 3 个月动量",
-      "nameEn": "Credit Impulse 3M Momentum",
-      "latestDate": "2026-04-01",
-      "reason": "最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
-    }
-  ],
+  "staleIndicators": [],
   "research": {
     "signalCount": 12,
     "assetCount": 11,
     "activeClaims": 8,
-    "resolvedClaims": 1,
-    "ledgerEntries": 8
+    "resolvedClaims": 0,
+    "ledgerEntries": 0
   },
   "files": {
     "dataset": "macro-china.json",

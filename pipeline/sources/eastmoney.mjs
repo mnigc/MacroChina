@@ -1,4 +1,6 @@
-import { requestJson, withCache } from "../lib/http.mjs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { CACHE_DIR, normalizeSeries, requestJson, withCache } from "../lib/http.mjs";
 
 const EM_API = "https://datacenter-web.eastmoney.com/api/data/v1/get";
 
@@ -63,13 +65,56 @@ const MACRO_REPORTS = [
  */
 export async function fetchMacroBundle() {
   return withCache("eastmoney-macro", async () => {
+    let priorTables = {};
+    try {
+      const prior = JSON.parse(await fs.readFile(path.join(CACHE_DIR, "eastmoney-macro.json"), "utf8"));
+      priorTables = prior?.data ?? {};
+    } catch {
+      priorTables = {};
+    }
+    const errors = [];
     const results = await Promise.all(
       MACRO_REPORTS.map(async (report) => {
-        const rows = await emReport(report, { pageSize: 2000, sortColumns: "REPORT_DATE", sortTypes: "-1" });
-        return [report, rows];
+        try {
+          const rows = await emReport(report, { pageSize: 2000, sortColumns: "REPORT_DATE", sortTypes: "-1" });
+          if (!rows.length) throw new Error("返回空表");
+          return [report, rows];
+        } catch (err) {
+          // 单表失败：优先用旧缓存中的同表补齐（保持 13 张表口径完整），旧缓存也缺该表才抛出让整体缓存降级兜底
+          const fallback = priorTables[report];
+          if (Array.isArray(fallback) && fallback.length) {
+            errors.push(`${report} 使用旧缓存补齐：${String(err?.message ?? err)}`);
+            return [report, fallback];
+          }
+          throw err;
+        }
       }),
     );
-    return Object.fromEntries(results);
+    return { ...Object.fromEntries(results), _partialErrors: errors };
+  });
+}
+
+/**
+ * Shibor 拆放利率（全国银行间同业拆借中心报价，东方财富报表 RPT_IMP_INTRESTRATEN）。
+ * 1W（INDICATOR_ID=101）与 3M（INDICATOR_ID=203），输出日频 [[YYYY-MM-DD, %]]。
+ */
+export async function fetchShiborBundle() {
+  return withCache("eastmoney-shibor", async () => {
+    const fetchTenor = async (indicatorId) => {
+      const rows = await emReport("RPT_IMP_INTRESTRATEN", {
+        pageSize: 500,
+        maxPages: 12,
+        sortColumns: "REPORT_DATE",
+        sortTypes: "-1",
+        filter: `(MARKET_CODE="001")(CURRENCY_CODE="CNY")(INDICATOR_ID="${indicatorId}")`,
+      });
+      const points = rows.map((r) => [String(r.REPORT_DATE ?? "").slice(0, 10), Number(r.IR_RATE)]);
+      const series = normalizeSeries(points).filter(([d, v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v));
+      if (series.length < 250) throw new Error(`Shibor ${indicatorId} 有效数据点过少（${series.length}）`);
+      return series;
+    };
+    const [shibor_1w, shibor_3m] = await Promise.all([fetchTenor("101"), fetchTenor("203")]);
+    return { shibor_1w, shibor_3m };
   });
 }
 
@@ -95,4 +140,12 @@ export const EASTMONEY_SOURCE = {
   publisher: "国家统计局 / 中国人民银行 / 海关总署 / 财政部（汇总）",
   url: "https://data.eastmoney.com/cjsj/",
   note: "聚合官方发布数据；以官方原始发布为最终口径。",
+};
+
+export const SHIBOR_SOURCE = {
+  id: "eastmoney-shibor",
+  name: "全国银行间同业拆借中心 · Shibor",
+  publisher: "全国银行间同业拆借中心（东方财富数据中心汇总）",
+  url: "https://data.eastmoney.com/shibor/",
+  note: "Shibor 1 周与 3 个月品种日度报价，用于刻画银行间短端资金价格松紧；接入流动性因子时取月末值并对利率变动取反向（下行=宽松）。",
 };

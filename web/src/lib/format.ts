@@ -24,6 +24,8 @@ const PRECISION: Record<string, number> = {
   sf_m2_scissors: 2,
   real_rate_10y: 2,
   gdp_deflator: 2,
+  shibor_1w: 3,
+  shibor_3m: 3,
   fiscal_relative_strength: 2,
   external_momentum: 2,
   house_price_diffusion: 1,
@@ -94,10 +96,24 @@ export interface ChangeView {
  * 主变化读数：按指标口径选择“同比 / 百分点 / 点数 / 环比”。
  * 颜色遵循中国金融市场习惯：上行红、下行绿。
  */
+
+/** “较${prevRefLabel(ind, lang)}”的实际比较基期：月度序列若跳过无值月（如工增/社零 3 月对比上年 12 月），显式标明基期月份。 */
+export function prevRefLabel(ind: Pick<Indicator, "frequency" | "latestDate" | "prevDate">, lang: Lang = "zh"): string {
+  const zh = lang === "zh";
+  if (!ind.prevDate) return zh ? "前值" : "prior";
+  if (ind.frequency === "monthly") {
+    const [ly, lm] = ind.latestDate.slice(0, 7).split("-").map(Number);
+    const [py, pm] = ind.prevDate.slice(0, 7).split("-").map(Number);
+    if ((ly - py) * 12 + (lm - pm) > 1) return zh ? `上一有值月 ${ind.prevDate.slice(0, 7)}` : `prior available ${ind.prevDate.slice(0, 7)}`;
+  }
+  return zh ? "前值" : "prior";
+}
 export function changeView(ind: Indicator, lang: Lang = "zh"): ChangeView {
   const zh = lang === "zh";
   const delta = ind.delta;
   const sign = (n: number) => (n > 0 ? "up" : n < 0 ? "down" : "flat");
+  const prior = prevRefLabel(ind, lang);
+  const zhPrior = zh ? `较${prior}` : `vs ${prior}`;
   if (delta === null) return { text: "—", dir: "none", detail: zh ? "无前值" : "No prior value" };
 
   // 水平量（金额、价格、指数）优先显示同比（若 headline=yoy 且有同比）
@@ -106,7 +122,7 @@ export function changeView(ind: Indicator, lang: Lang = "zh"): ChangeView {
     return {
       text: `${zh ? "同比" : "YoY"} ${fmtNumber(ind.yoyPct, 1, true)}%`,
       dir,
-      detail: zh ? `较前值 ${fmtNumber(ind.deltaPct, 1, true)}%` : `vs prior ${fmtNumber(ind.deltaPct, 1, true)}%`,
+      detail: `${zhPrior} ${fmtNumber(ind.deltaPct, 1, true)}%`,
     };
   }
 
@@ -116,7 +132,7 @@ export function changeView(ind: Indicator, lang: Lang = "zh"): ChangeView {
       return {
         text: `${fmtNumber(bp, 1, true)} bp`,
         dir: sign(bp),
-        detail: zh ? `较前值 ${fmtNumber(delta, 4, true)}pp` : `vs prior ${fmtNumber(delta, 4, true)}pp`,
+        detail: `${zhPrior} ${fmtNumber(delta, 4, true)}pp`,
       };
     }
     return {
@@ -139,20 +155,20 @@ export function changeView(ind: Indicator, lang: Lang = "zh"): ChangeView {
       return {
         text: `${fmtNumber(ind.deltaPct, 2, true)}%`,
         dir: sign(ind.deltaPct),
-        detail: `${zh ? "较前值" : "vs prior"} ${fmtNumber(delta, precisionOf(ind), true)} ${unitText(ind.unit, lang)}`.trim(),
+        detail: `${zhPrior} ${fmtNumber(delta, precisionOf(ind), true)} ${unitText(ind.unit, lang)}`.trim(),
       };
     }
     return {
       text: `${fmtNumber(delta, precisionOf(ind), true)} ${unitText(ind.unit, lang)}`.trim(),
       dir: sign(delta),
-      detail: zh ? "较前值" : "vs prior",
+      detail: zhPrior,
     };
   }
 
   return {
     text: `${fmtNumber(delta, precisionOf(ind), true)} ${unitText(ind.unit, lang)}`.trim(),
     dir: sign(delta),
-    detail: zh ? "较前值" : "vs prior",
+    detail: zhPrior,
   };
 }
 

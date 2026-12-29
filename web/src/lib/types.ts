@@ -38,6 +38,7 @@ export interface Indicator {
   latestDate: string;
   latest: number;
   prev: number | null;
+  prevDate?: string | null;
   delta: number | null;
   deltaPct: number | null;
   yoyPct: number | null;
@@ -82,6 +83,9 @@ export interface RegimePoint {
   compositeScore: number;
   quadrant: string;
   quadrantLabel: string;
+  quadrantRaw?: string;
+  cpiZ?: number;
+  ppiZ?: number;
 }
 
 export interface Regime {
@@ -90,6 +94,7 @@ export interface Regime {
   current: RegimePoint;
   prev: RegimePoint | null;
   history: RegimePoint[];
+  quadrantBand?: number;
   quadrants: Record<string, QuadrantDef>;
 }
 
@@ -201,6 +206,7 @@ export interface DatasetMeta {
     regimeStart: string;
     weights: ModelWeights;
     quadrantThreshold: number;
+    quadrantBand?: number;
     scoreMapping: string;
   };
   quadrants: Record<string, QuadrantDef>;
@@ -284,17 +290,33 @@ export interface Metrics {
   max: number;
 }
 
+export interface PhaseStats {
+  nPhases: number;
+  validPhases: number;
+  nMin: number;
+  nMedian: number;
+  nMax: number;
+  enoughPhases: number;
+  tMedian: number | null;
+  posDiffShare: number | null;
+}
+
 export interface ConditionMetrics extends Metrics {
   baseline?: Metrics;
-  excessMean?: number;
-  excessMedian?: number;
+  complement?: Metrics;
+  excessMean?: number | null;
+  excessMedian?: number | null;
+  diffMean?: number | null;
+  direction?: number;
   t?: number | null;
   enough?: boolean;
+  phase?: PhaseStats | null;
 }
 
 export interface HorizonCell {
   baseline: Metrics | null;
   states: Record<string, ConditionMetrics>;
+  phaseInfo?: { nPhases: number; repPhase: number; baselineNMin: number; baselineNMax: number } | null;
 }
 
 export interface SignalCurrent {
@@ -306,6 +328,24 @@ export interface SignalCurrent {
   dataMonth: string;
   asOfMonth: string;
   signalDate: string;
+  stale?: boolean;
+  monthEndConfirmed?: boolean;
+}
+
+export interface FalsifierSpec {
+  minSettled: number;
+  minHitRate: number;
+  minAvgExcess: number;
+}
+
+export interface FalsifierStatus {
+  status: "accumulating" | "pass" | "warning" | "breached";
+  ledgerSettled: number;
+  ledgerHits: number;
+  ledgerHitRate: number | null;
+  ledgerAvgExcess: number | null;
+  minSettled: number;
+  minHitRate: number;
 }
 
 export interface ClaimEvidence {
@@ -313,12 +353,18 @@ export interface ClaimEvidence {
   median: number;
   mean: number;
   winRate: number;
-  excessMedian: number;
-  excessMean: number;
+  excessMedian?: number | null;
+  excessMean?: number | null;
+  diffMean?: number | null;
+  complementMean?: number | null;
+  complementMedian?: number | null;
+  complementN?: number | null;
   t: number | null;
   baselineMedian: number | null;
-  baselineMean: number | null;
+  baselineMean?: number | null;
   baselineWinRate: number | null;
+  baselineN?: number | null;
+  phase?: PhaseStats | null;
 }
 
 export interface SignalClaim {
@@ -333,16 +379,21 @@ export interface SignalClaim {
   status: "active" | "insufficient";
   text: string;
   textEn?: string;
+  benchmarkMean?: number | null;
   evidence: ClaimEvidence | null;
   baseline: Metrics | null;
   falsifier: string;
   falsifierEn?: string | null;
+  falsifierSpec?: FalsifierSpec;
+  falsifierStatus?: FalsifierStatus | null;
 }
 
 export interface EventStudy {
   n: number;
   window: number[];
   avg: (number | null)[];
+  se?: (number | null)[];
+  count?: number[];
 }
 
 export interface Signal {
@@ -360,6 +411,7 @@ export interface Signal {
   claimHorizon: number;
   falsifier: string;
   falsifierEn?: string;
+  falsifierSpec?: FalsifierSpec;
   current: SignalCurrent | null;
   claim: SignalClaim;
   backtests: Record<string, Record<string, HorizonCell>>;
@@ -391,13 +443,16 @@ export interface LedgerEntry {
   assetNameEn?: string;
   horizonMonths: number;
   direction: number;
-  benchmarkMedian: number;
+  benchmarkMedian: number | null;
+  benchmarkMean?: number | null;
+  benchmarkBasis?: string;
   entryDate: string | null;
   entryPrice: number | null;
   resolveDate: string | null;
   resolvePrice: number | null;
   returnPct: number | null;
   hit: boolean | null;
+  excessDir?: number | null;
   resolved: boolean;
   resolvedAt: string | null;
   createdAt: string;

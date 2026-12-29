@@ -76,6 +76,21 @@ function solve3(A, b) {
   return [m[0][3], m[1][3], m[2][3]];
 }
 
+/** 合成 Z 加权：可用权重占总权重比例低于 minCoverage 时返回 null，不强行重归一化。 */
+export function combineWeightedZ(parts, minCoverage = 0.6) {
+  let sum = 0;
+  let wsum = 0;
+  let totalW = 0;
+  for (const [z, w] of parts) {
+    totalW += w;
+    if (z !== null && z !== undefined && Number.isFinite(z)) {
+      sum += z * w;
+      wsum += w;
+    }
+  }
+  return totalW > 0 && wsum > 0 && wsum / totalW >= minCoverage - 1e-9 ? sum / wsum : null;
+}
+
 /**
  * 构建全部基础/派生指标序列（不含五因子得分）。
  * @param {{macro: Record<string, any[]>, market: any, social: any[], housePrices: any[], pbcAnchor: any}} raw
@@ -198,27 +213,73 @@ export function buildSeries(raw) {
 
   // ── 财政 ──────────────────────────────────────────────────────────
   s.fiscal_revenue_yoy = monthlyFromRows(macro.RPT_ECONOMY_INCOME, (r) => toNumber(r.ACCUMULATE_SAME));
+  s.fiscal_exp_yoy = normalizeSeries(raw.mof?.expenditureYoy ?? []);
+  s.land_revenue_yoy = normalizeSeries(raw.mof?.landRevenueYoy ?? []);
 
-  // ── 社融：增量、TTM、存量同比推算、信用脉冲、社融—M2 ─────────────
+  // ── 短端资金价格与中长期贷款分项 ─────────────────────────────────────
+  s.shibor_1w = normalizeSeries(raw.shibor?.shibor_1w ?? []);
+  s.shibor_3m = normalizeSeries(raw.shibor?.shibor_3m ?? []);
+  s.household_mlt_loan = normalizeSeries(raw.pbcMlt?.household ?? []);
+  s.corp_mlt_loan = normalizeSeries(raw.pbcMlt?.corp ?? []);
+
+  // ── 社融：增量、TTM、存量同比、信用脉冲、社融—M2（连续序列，无单点跳接） ─────
+  // 历史月度增量来自商务部转载（精确到亿元，更新滞后数月）；末段用人民银行近 16 期报告
+  // 累计增量逐月差分得到的单月增量无缝续接（四舍五入精度 ±0.01 万亿元），只逐月顺延不跨缺口。
   const sfRows = [...(social ?? [])]
     .map((r) => ({ date: toMonthDate(r.date), value: toNumber(r.tiosfs) }))
     .filter((r) => r.date && r.value !== null)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
-  s.sf_increment = normalizeSeries(sfRows.map((r) => [r.date, round(r.value, 2)]));
+  const mofcomFlowByMonth = new Map(sfRows.map((r) => [monthKey(r.date), r.value]));
+  const mofcomLastMk = sfRows.length ? monthKey(sfRows[sfRows.length - 1].date) : null;
 
+  const pbcFlowByMonth = new Map(
+    (raw.pbcMonthly ?? []).map(([d, v]) => [monthKey(d), toNumber(v)]).filter(([, v]) => v !== null && v > 0),
+  );
+  const pbcYoyByMonth = new Map(
+    (raw.pbcStockYoy ?? []).map(([d, v]) => [monthKey(d), toNumber(v)]).filter(([, v]) => v !== null),
+  );
+
+  const mergedFlow = new Map(mofcomFlowByMonth);
+  const extendedMonths = [];
+  if (mofcomLastMk) {
+    let cur = addMonths(mofcomLastMk, 1);
+    while (pbcFlowByMonth.has(cur)) {
+      mergedFlow.set(cur, pbcFlowByMonth.get(cur));
+      extendedMonths.push(cur);
+      cur = addMonths(cur, 1);
+    }
+  } else {
+    for (const [mk, v] of pbcFlowByMonth.entries()) mergedFlow.set(mk, v);
+  }
+  const overlapDiffs = [];
+  for (const [mk, v] of pbcFlowByMonth.entries()) {
+    if (mofcomFlowByMonth.has(mk)) overlapDiffs.push(Math.abs(mofcomFlowByMonth.get(mk) - v));
+  }
+  internals.sfSplice = {
+    mofcomLastMonth: mofcomLastMk,
+    extendedMonths,
+    pbcLatestMonth: pbcFlowByMonth.size ? [...pbcFlowByMonth.keys()].sort().at(-1) : null,
+    crossCheckOverlapCount: overlapDiffs.length,
+    crossCheckMaxDiffYi: overlapDiffs.length ? Math.round(Math.max(...overlapDiffs)) : null,
+  };
+
+  const flowMonthsSorted = [...mergedFlow.keys()].sort();
+  s.sf_increment = normalizeSeries(flowMonthsSorted.map((mk) => [`${mk}-01`, round(mergedFlow.get(mk), 2)]));
+
+  // 社融 TTM：严格按日历月取最近 12 个月求和，任一月缺失则不产出该月 TTM（绝不在断口上滚动相加）
   const sfTtm = [];
-  for (let i = 11; i < sfRows.length; i++) {
-    let sum = 0;
-    for (let j = i - 11; j <= i; j++) sum += sfRows[j].value;
-    sfTtm.push([sfRows[i].date, sum]);
+  for (const mk of flowMonthsSorted) {
+    const windowMonths = Array.from({ length: 12 }, (_, k) => addMonths(mk, -(11 - k)));
+    if (!windowMonths.every((w) => mergedFlow.has(w))) continue;
+    const sum = windowMonths.reduce((a, w) => a + mergedFlow.get(w), 0);
+    sfTtm.push([`${mk}-01`, sum]);
   }
   internals.sfTtm = sfTtm;
-
   const sfTtmMap = new Map(sfTtm.map(([d, v]) => [monthKey(d), v]));
 
-  // 社融存量余额：以官方存量锚点校准，按月度增量回溯/外推（单位：亿元）。
-  // 存量_t = 存量_{t-1} + 增量_t；锚点来自 anchors.mjs（人民银行报告）。
-  const anchor = sfRows.length ? pickAnchor(monthKey(sfRows[sfRows.length - 1].date)) : null;
+  // 社融存量余额：历史段以官方锚点 + 月度增量回溯校准；锚点之后按连续月度增量顺延余额，
+  // 存量同比在延长段优先采用人民银行报告官方同比，缺失时回退到余额同比。
+  const anchor = mofcomLastMk ? pickAnchor(mofcomLastMk) : null;
   const stockByMonth = new Map();
   const anchorIdx = anchor ? sfRows.findIndex((r) => r.date === anchor.date) : -1;
   if (anchor && anchorIdx >= 0) {
@@ -229,17 +290,30 @@ export function buildSeries(raw) {
     for (let i = anchorIdx + 1; i < sfRows.length; i++) {
       stockByMonth.set(sfRows[i].date, stockByMonth.get(sfRows[i - 1].date) + sfRows[i].value);
     }
+    // 从锚点月起往后顺延所有已拼接的连续月份
+    let cur = addMonths(monthKey(anchor.date), 1);
+    while (mergedFlow.has(cur) && cur <= (mofcomLastMk ?? cur)) {
+      stockByMonth.set(`${cur}-01`, stockByMonth.get(`${addMonths(cur, -1)}-01`) + mergedFlow.get(cur));
+      cur = addMonths(cur, 1);
+    }
+    for (const mk of extendedMonths) {
+      stockByMonth.set(`${mk}-01`, stockByMonth.get(`${addMonths(mk, -1)}-01`) + mergedFlow.get(mk));
+    }
   }
   internals.sfStock = [...stockByMonth.entries()].map(([d, v]) => [d, round(v, 2)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   internals.sfAnchor = anchor;
 
   const sfStockYoy = [];
-  for (const [date, stock] of [...stockByMonth.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    const prior = stockByMonth.get(`${addMonths(monthKey(date), -12)}-01`);
-    if (prior && prior > 0) sfStockYoy.push([date, round((stock / prior - 1) * 100, 2)]);
+  for (const mk of flowMonthsSorted) {
+    if (stockByMonth.has(`${mk}-01`) && (!mofcomLastMk || mk <= mofcomLastMk)) {
+      const stock = stockByMonth.get(`${mk}-01`);
+      const prior = stockByMonth.get(`${addMonths(mk, -12)}-01`);
+      if (prior && prior > 0) sfStockYoy.push([`${mk}-01`, round((stock / prior - 1) * 100, 2)]);
+    } else if (pbcYoyByMonth.has(mk)) {
+      sfStockYoy.push([`${mk}-01`, round(pbcYoyByMonth.get(mk), 2)]);
+    }
   }
   s.sf_stock_yoy = normalizeSeries(sfStockYoy);
-  const sfStockMap = monthLookup(s.sf_stock_yoy);
   s.sf_m2_scissors = normalizeSeries(
     s.sf_stock_yoy.map(([date, sf]) => {
       const m2 = m2Map(monthKey(date));
@@ -247,7 +321,7 @@ export function buildSeries(raw) {
     }),
   );
 
-  // 信用脉冲：社融 TTM / 名义 GDP TTM 的同比变化；GDP TTM 使用当月已公布的最新季度，无前视
+  // 信用脉冲：社融 TTM / 名义 GDP TTM 的同比变化；GDP TTM 使用月末已公布的最新季度（季末月 ≤ 当月−1），无前视
   const gdpTtmSorted = [...gdpTtm].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const gdpTtmAsOf = (month) => {
     const target = `${month}-01`;
@@ -272,47 +346,6 @@ export function buildSeries(raw) {
 
   s.credit_impulse = normalizeSeries(impulse);
 
-  // 官方锚点补点：月度增量源（商务部）滞后时，用人民银行报告的最新社融存量同比 / 累计增量，
-  // 把社融存量同比、社融-M2 剪刀差与信用脉冲补到最新官方月份（只补锚点月，不伪造中间月份）。
-  const anchorMk = pbcAnchor?.date ? monthKey(pbcAnchor.date) : null;
-  if (anchorMk && Number.isFinite(pbcAnchor.sfStockYoy) && !sfStockMap(anchorMk)) {
-    s.sf_stock_yoy = normalizeSeries([...s.sf_stock_yoy, [pbcAnchor.date, round(pbcAnchor.sfStockYoy, 2)]]);
-    const m2Anchor = m2Map(anchorMk);
-    if (m2Anchor !== null) {
-      s.sf_m2_scissors = normalizeSeries([
-        ...s.sf_m2_scissors,
-        [pbcAnchor.date, round(pbcAnchor.sfStockYoy - m2Anchor, 2)],
-      ]);
-    }
-  }
-  if (anchorMk && Number.isFinite(pbcAnchor.sfIncrementYtd) && sfRows.length >= 24) {
-    const ytdMonths = pbcAnchor.ytdMonths ?? Number(anchorMk.slice(5, 7));
-    const tailNeeded = 12 - ytdMonths;
-    const yearStart = `${anchorMk.slice(0, 4)}-01`;
-    const priorRows = sfRows.filter((r) => r.date < `${yearStart}-01`);
-    const tail = tailNeeded > 0 ? priorRows.slice(-tailNeeded) : [];
-    const prevMk = addMonths(anchorMk, -12);
-    const prevWindow = sfRows.filter(
-      (r) => r.date >= `${addMonths(prevMk, -11)}-01` && r.date <= `${prevMk}-01`,
-    );
-    const gNow = gdpTtmAsOf(publishedQuarterMonth(anchorMk));
-    const gPrev = gdpTtmAsOf(publishedQuarterMonth(prevMk));
-    const lastImpulseDate = s.credit_impulse.length ? s.credit_impulse[s.credit_impulse.length - 1][0] : null;
-    if (
-      tail.length === tailNeeded &&
-      prevWindow.length === 12 &&
-      gNow &&
-      gPrev &&
-      (!lastImpulseDate || pbcAnchor.date > lastImpulseDate)
-    ) {
-      const ttmAnchor = pbcAnchor.sfIncrementYtd * 10_000 + tail.reduce((a, r) => a + r.value, 0);
-      const ttmPrev = prevWindow.reduce((a, r) => a + r.value, 0);
-      const impulseAnchor = round((ttmAnchor / gNow - ttmPrev / gPrev) * 100, 2);
-      s.credit_impulse = normalizeSeries([...s.credit_impulse, [pbcAnchor.date, impulseAnchor]]);
-      internals.creditImpulseAnchor = { date: pbcAnchor.date, value: impulseAnchor };
-    }
-  }
-
   // ── 实际利率：月末 10Y 收益率 − 上月 CPI 同比（当月 CPI 次月中旬才发布，用上月值避免前视） ──
   const cpiMap = monthLookup(s.cpi_yoy);
   const y10MonthEnd = monthEnd(market?.yields?.cgb_10y ?? []);
@@ -323,7 +356,7 @@ export function buildSeries(raw) {
   }
   s.real_rate_10y = normalizeSeries(realRate);
 
-  // ── 财政相对力度：名义 GDP 同比（季度前推）− 财政收入累计同比 ────
+  // ── 名义增长−财政收入缺口：名义 GDP 同比（季度前推）− 财政收入累计同比（仅展示，不入流动性因子） ────
   const nominalMap = new Map(s.gdp_nominal_yoy.map(([d, v]) => [monthKey(d), v]));
   const nominalQuarters = s.gdp_nominal_yoy.map(([d]) => monthKey(d)).sort();
   const nominalAsOf = (mk) => {
@@ -381,8 +414,10 @@ export function buildSeries(raw) {
   s.house_price_yoy_avg = normalizeSeries(yoyAvg);
 
   // ── 研究域自研指标（第二代） ─────────────────────────────────────
+  // 回测资产序列为 ETF 前复权全收益代理（assetSeries）；宏观指标与 FCI/高频动量仍用沪深300官方价格指数（indexSeries.csi300）
   const assetSeries = market?.assets ?? {};
-  s.csi300 = normalizeSeries(assetSeries.csi300 ?? []);
+  const eqIndexSeries = market?.indexSeries?.csi300?.length ? market.indexSeries.csi300 : assetSeries.csi300 ?? [];
+  s.csi300 = normalizeSeries(eqIndexSeries);
 
   const zArray = (values, { window = 60, minSamples = 24, clip = 2.5, invert = false } = {}) => {
     const out = [];
@@ -409,69 +444,64 @@ export function buildSeries(raw) {
     }
     return out;
   };
-  const combineZ = (parts) => {
-    let sum = 0;
-    let wsum = 0;
-    for (const [z, w] of parts) {
-      if (z !== null && z !== undefined && Number.isFinite(z)) {
-        sum += z * w;
-        wsum += w;
-      }
-    }
-    return wsum > 0 ? sum / wsum : null;
-  };
+  // 合成权重重归一化需设最小权重覆盖门槛（默认 60%）：缺项过多时宁可缺值，不强行重归一化凑出跳变点
+  // （与顶部导出 combineWeightedZ 同一实现）
+  const combineZ = combineWeightedZ;
   const pctChange = (now, prev) => (now && prev && prev > 0 ? (now / prev - 1) * 100 : null);
   const valueAt = (map, mk) => (map.has(mk) ? map.get(mk) : null);
 
   // 1) 中国金融条件指数（FCI）：0 为历史均值，正 = 宽松
+  // 不纳入沪深300等权益价格动量：避免 FCI 信号回测权益时“用资产价格预测资产价格”的自相关；
+  // 月份轴严格对齐信用脉冲可得的月份，防止因信用脉冲未发布而重归一化凑出最新月伪点。
   {
     const realMap = monthEnd(s.real_rate_10y);
     const creditMap = monthEnd(s.credit_impulse);
     const termMap = monthEnd(s.term_spread);
     const fxMap = monthEnd(s.usdcnh);
-    const eqMap = monthEnd(assetSeries.csi300 ?? []);
-    const keys = [...new Set([...realMap.keys(), ...creditMap.keys()])].filter((k) => k >= "2018-01").sort();
+    const keys = [...creditMap.keys()].filter((k) => k >= "2018-01").sort();
     if (keys.length) {
       const zReal = zArray(keys.map((mk) => valueAt(realMap, mk)), { invert: true });
       const zCredit = zArray(keys.map((mk) => valueAt(creditMap, mk)));
       const zTerm = zArray(keys.map((mk) => valueAt(termMap, mk)));
       const zFx = zArray(keys.map((mk) => pctChange(valueAt(fxMap, mk), valueAt(fxMap, addMonths(mk, -3)))), { invert: true });
-      const zEq = zArray(keys.map((mk) => pctChange(valueAt(eqMap, mk), valueAt(eqMap, addMonths(mk, -3)))));
       const out = [];
       for (let i = 0; i < keys.length; i++) {
         const v = combineZ([
           [zReal[i], 0.3],
-          [zCredit[i], 0.25],
-          [zFx[i], 0.15],
-          [zEq[i], 0.2],
-          [zTerm[i], 0.1],
-        ]);
+          [zCredit[i], 0.3],
+          [zFx[i], 0.2],
+          [zTerm[i], 0.2],
+        ], 0.75);
         if (v !== null) out.push([`${keys[i]}-01`, round(v, 2)]);
       }
       if (out.length) s.fci = normalizeSeries(out);
     }
   }
 
-  // 2) 地产链景气指数
+  // 2) 地产链景气指数（房价同源分项合计降至 0.4，引入土地财政收入端维度 0.2）
   {
     const diffMap = monthEnd(s.house_price_diffusion);
     const yoyMap = monthEnd(s.house_price_yoy_avg);
+    const landMap = monthEnd(s.land_revenue_yoy);
     const rebarMap = monthEnd(s.rebar_futures);
     const ironMap = monthEnd(s.iron_ore_futures);
-    const keys = [...diffMap.keys()].sort();
+    // 土地出让收入累计同比 1 月不单独发布（1—2 月合并），月份轴剔除这些 1 月，保证每期五项成分固定、权重恒定
+    const keys = [...diffMap.keys()].filter((mk) => landMap.has(mk)).sort();
     if (keys.length) {
       const zDiff = zArray(keys.map((mk) => valueAt(diffMap, mk)));
       const zYoy = zArray(keys.map((mk) => valueAt(yoyMap, mk)));
+      const zLand = zArray(keys.map((mk) => valueAt(landMap, mk)));
       const zRebar = zArray(keys.map((mk) => pctChange(valueAt(rebarMap, mk), valueAt(rebarMap, addMonths(mk, -12)))));
       const zIron = zArray(keys.map((mk) => pctChange(valueAt(ironMap, mk), valueAt(ironMap, addMonths(mk, -12)))));
       const out = [];
       for (let i = 0; i < keys.length; i++) {
         const v = combineZ([
-          [zDiff[i], 0.3],
-          [zYoy[i], 0.3],
+          [zDiff[i], 0.2],
+          [zYoy[i], 0.2],
+          [zLand[i], 0.2],
           [zRebar[i], 0.2],
           [zIron[i], 0.2],
-        ]);
+        ], 0.8);
         if (v !== null) out.push([`${keys[i]}-01`, round(v, 2)]);
       }
       if (out.length) s.property_chain = normalizeSeries(out);
@@ -563,7 +593,7 @@ export function buildSeries(raw) {
     }
   }
 
-  // 5) 出口量增速代理 = 出口金额同比 − PPI 同比
+  // 5) 出口额−PPI 剪刀差 = 出口金额同比 − PPI 同比（非出口物量增速）
   {
     const expMap = monthEnd(s.exports_yoy);
     const ppiMap = monthEnd(s.ppi_yoy);
@@ -575,13 +605,13 @@ export function buildSeries(raw) {
     if (out.length) s.export_volume_proxy = normalizeSeries(out);
   }
 
-  // 6) 高频市场景气指数：各分项 20 日涨跌幅的滚动 250 日 Z 加权
+  // 6) 高频市场价格动量指数：各分项 20 日价格涨跌幅的滚动 250 日 Z 加权
   {
     const comps = [
       ["copper", market?.klines?.copper_futures, 0.3, false],
       ["rebar", market?.klines?.rebar_futures, 0.2, false],
       ["iron", market?.klines?.iron_ore_futures, 0.15, false],
-      ["csi300", assetSeries.csi300, 0.2, false],
+      ["csi300", eqIndexSeries, 0.2, false],
       ["usdcnh", market?.klines?.usdcnh, 0.15, true],
     ];
     const zMaps = comps
@@ -620,7 +650,7 @@ export function buildSeries(raw) {
           ws += item.w;
         }
       }
-      if (ws >= 0.5) out.push([d, round(sum / ws, 2)]);
+      if (ws >= 0.6) out.push([d, round(sum / ws, 2)]);
     }
     if (out.length) s.highfreq_activity = normalizeSeries(out);
   }
@@ -636,9 +666,9 @@ export function buildSeries(raw) {
     if (out.length) s.credit_momentum = normalizeSeries(out);
   }
 
-  // 8) 财政力度 6 个月动量
+  // 8) 财政支出 6 个月动量（一般公共预算支出累计同比的 6 个月变化，直接刻画支出端发力而非收入缺口）
   {
-    const map = monthEnd(s.fiscal_relative_strength);
+    const map = monthEnd(s.fiscal_exp_yoy);
     const out = [];
     for (const [mk, v] of [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       const prev = map.get(addMonths(mk, -6));

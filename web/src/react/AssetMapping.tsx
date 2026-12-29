@@ -8,7 +8,7 @@ import type { ConditionMetrics, Research, Signal } from "../lib/types";
 import EChart from "./charts/EChart";
 import StateBox from "./ui/StateBox";
 
-type MetricKey = "excessMedian" | "median" | "winRate";
+type MetricKey = "diffMean" | "excessMedian" | "median" | "winRate";
 
 function hexToRgba(hex: string, alpha: number): string {
   const h = hex.replace("#", "");
@@ -24,10 +24,11 @@ function metricValue(m: ConditionMetrics | null | undefined, metric: MetricKey):
   return Number.isFinite(v) ? (v as number) : null;
 }
 
-function cellHeat(value: number | null, metric: MetricKey, red: string, green: string): CSSProperties {
+function cellHeat(value: number | null, metric: MetricKey, red: string, green: string, baseWinRate: number | null | undefined, horizon: number): CSSProperties {
   if (value === null) return {};
-  const centered = metric === "winRate" ? value - 50 : value;
-  const scale = metric === "winRate" ? 30 : 8;
+  const centered = metric === "winRate" ? value - (baseWinRate ?? 50) : value;
+  // 胜率色阶按相对全样本基线胜率的偏离计；收益色阶随持有期平方根缩放（3M 基准尺度 8pp）
+  const scale = metric === "winRate" ? 20 : 8 * Math.sqrt(horizon / 3);
   const alpha = Math.min(0.55, 0.06 + (Math.abs(centered) / scale) * 0.45);
   const bg = centered >= 0 ? hexToRgba(red, alpha) : hexToRgba(green, alpha);
   return { background: bg, color: Math.abs(centered) > scale * 0.55 ? "var(--on-ink)" : "var(--ink)" };
@@ -48,7 +49,7 @@ export default function AssetMapping() {
   const [horizon, setHorizon] = useState(3);
   const [signalId, setSignalId] = useState("");
   const [assetId, setAssetId] = useState("csi300");
-  const [metric, setMetric] = useState<MetricKey>("excessMedian");
+  const [metric, setMetric] = useState<MetricKey>("diffMean");
 
   useEffect(() => {
     if (!research) return;
@@ -114,17 +115,65 @@ export default function AssetMapping() {
     if (!byState) return null;
     const states = signal.states.filter((st) => byState[st.id]);
     if (!states.length) return null;
-    const window = signal.events?.[assetId]?.[states[0].id]?.window ?? [-5, 60];
+    const window = byState[states[0].id]?.window ?? [-5, 60];
     const x = window.map((v) => (v > 0 ? `+${v}` : String(v)));
     const colors = [P.red, P.gold, P.teal, P.purple, P.green];
+    const bandStateId = signal.current && byState[signal.current.state] ? signal.current.state : states[0].id;
+    const bandColorIdx = states.findIndex((st) => st.id === bandStateId);
+    const bandColor = colors[Math.max(0, bandColorIdx) % colors.length];
+    const bandSt = byState[bandStateId];
+    const lowerData = bandSt.avg.map((a, k) => (a !== null && bandSt.se?.[k] !== null && bandSt.se?.[k] !== undefined ? a - (bandSt.se[k] as number) : null));
+    const widthData = bandSt.avg.map((a, k) => (a !== null && bandSt.se?.[k] !== null && bandSt.se?.[k] !== undefined ? 2 * (bandSt.se[k] as number) : null));
+    const legendLabels = states.map((st) => `${zh ? st.label : st.labelEn ?? st.id} (n=${byState[st.id].n})`);
+    const series: any[] = states.map((st, i) =>
+      lineSeries(
+        legendLabels[i],
+        byState[st.id].avg,
+        colors[i % colors.length],
+        {
+          lineStyle: { width: st.id === bandStateId ? 2.4 : 1.5, color: colors[i % colors.length], type: st.id === bandStateId ? "solid" : "dashed" },
+          z: st.id === bandStateId ? 5 : 3,
+        },
+      ),
+    );
+    if (bandSt.se?.some((v) => v !== null)) {
+      series.push(
+        lineSeries("__band_low", lowerData, bandColor, { stack: "ev-se", showSymbol: false, symbol: "none", lineStyle: { opacity: 0, width: 0 }, silent: true, z: 1 }),
+        lineSeries("__band_width", widthData, bandColor, {
+          stack: "ev-se",
+          showSymbol: false,
+          symbol: "none",
+          lineStyle: { opacity: 0, width: 0 },
+          areaStyle: { color: hexToRgba(bandColor, 0.12) },
+          silent: true,
+          z: 1,
+        }),
+      );
+    }
     return {
       animationDuration: 520,
       grid: { left: 46, right: 16, top: 32, bottom: 30 },
       tooltip: {
         ...tooltipBase,
-        valueFormatter: (v: any) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(2)}%`),
+        formatter: (params: any) => {
+          const arr = Array.isArray(params) ? params.filter((p) => !String(p.seriesName).startsWith("__band")) : [];
+          if (!arr.length) return "";
+          const k = arr[0].dataIndex;
+          const head = `${zh ? "交易日" : "Day"} ${x[k]}`;
+          const lines = arr.map((p: any) => {
+            const stIdx = legendLabels.indexOf(String(p.seriesName));
+            const st = stIdx >= 0 ? byState[states[stIdx].id] : null;
+            const seVal = st?.se?.[k];
+            const cnt = st?.count?.[k];
+            const seText = seVal !== null && seVal !== undefined ? ` ±${Number(seVal).toFixed(2)}%` : "";
+            const nText = cnt !== undefined ? ` (n=${cnt})` : "";
+            const valText = p.value === null || p.value === undefined ? "—" : `${Number(p.value).toFixed(2)}%`;
+            return `${p.marker ?? ""}${p.seriesName}: ${valText}${seText}${nText}`;
+          });
+          return `<div>${head}</div>${lines.join("<br/>")}`;
+        },
       },
-      legend: { top: 0, right: 0, itemWidth: 14, itemHeight: 3, icon: "rect", textStyle: { color: P.ink2, fontSize: 11 } },
+      legend: { top: 0, right: 0, data: legendLabels, itemWidth: 14, itemHeight: 3, icon: "rect", textStyle: { color: P.ink2, fontSize: 11 } },
       xAxis: {
         type: "category",
         data: x,
@@ -133,14 +182,7 @@ export default function AssetMapping() {
         axisLabel: { ...A.category.axisLabel, interval: Math.max(0, Math.ceil(x.length / 7) - 1) },
       },
       yAxis: { type: "value", ...A.value, axisLabel: { ...A.value.axisLabel, formatter: (v: number) => `${v}%` } },
-      series: states.map((st, i) =>
-        lineSeries(
-          `${zh ? st.label : st.labelEn ?? st.id} (n=${byState[st.id].n})`,
-          byState[st.id].avg,
-          colors[i % colors.length],
-          { lineStyle: { width: 1.8, color: colors[i % colors.length] } },
-        ),
-      ),
+      series,
     };
   }, [view, assetId, zh, P, A]);
 
@@ -155,6 +197,45 @@ export default function AssetMapping() {
     return a ? (zh ? a.name : a.nameEn) : id;
   };
 
+  // 判断文案随当前选中的“信号 / 资产 / 持有期”实时生成，不再固定显示主资产默认期限的文案
+  let dynamicClaimText = "";
+  const curLabel = signal.current ? (zh ? signal.current.stateLabel : signal.current.stateLabelEn) : "";
+  const ev = currentMetrics;
+  const base = cell?.baseline ?? null;
+  if (!signal.current) {
+    dynamicClaimText = zh ? "当前无可用信号状态（数据尚未发布）。" : "No usable signal state (data not yet published).";
+  } else if (!ev || !base || !ev.complement?.n) {
+    dynamicClaimText = zh
+      ? `所选「${curLabel}」状态下，${assetName(assetId)}在 ${horizon}M 持有期下暂无足够非重叠样本或补集对照样本。`
+      : `Insufficient non-overlapping or complement samples for the ${curLabel} state on ${assetName(assetId)} over ${horizon}M.`;
+  } else {
+    const p = ev.phase;
+    const phaseText = p
+      ? zh
+        ? `跨 ${p.nPhases} 个起始相位 n=${p.nMin}–${p.nMax}（中位 ${p.nMedian}，${p.enoughPhases} 个相位样本达标，${p.posDiffShare ?? "—"}% 相位均值差同向）`
+        : `Across ${p.nPhases} starting phases: n=${p.nMin}–${p.nMax} (median ${p.nMedian}, ${p.enoughPhases} phases above n threshold, mean diff aligned in ${p.posDiffShare ?? "—"}% of phases)`
+      : "";
+    if (!ev.enough) {
+      dynamicClaimText = zh
+        ? `当前状态「${curLabel}」：未来 ${horizon}M ${assetName(assetId)}代表相位非重叠条件样本仅 ${ev.n} 个（<${research.meta.minSamples}），不出具方向结论；条件均值 ${fmtSigned(ev.mean, 2)}%（补集均值 ${fmtSigned(ev.complement?.mean ?? null, 2)}%），无条件基线中位 ${fmtSigned(base.median, 2)}%（n=${base.n}）。${phaseText}。`
+        : `In the "${curLabel}" state, only ${ev.n} representative-phase non-overlapping samples for ${assetName(assetId)} over ${horizon}M (<${research.meta.minSamples}); no directional call. Conditional mean ${fmtSigned(ev.mean, 2)}% (complement mean ${fmtSigned(ev.complement?.mean ?? null, 2)}%), unconditional median ${fmtSigned(base.median, 2)}% (n=${base.n}). ${phaseText}.`;
+    } else {
+      const tVal = ev.t ?? 0;
+      const relZh = (ev.direction ?? 0) > 0 ? "高于" : (ev.direction ?? 0) < 0 ? "低于" : "接近";
+      const relEn = (ev.direction ?? 0) > 0 ? "above" : (ev.direction ?? 0) < 0 ? "below" : "close to";
+      const sigNote = zh
+        ? Math.abs(tVal) >= 2
+          ? "均值差 |t|≥2，历史条件均值差异较明显；但多信号×多资产检验下约 1/20 格可能纯随机过线，且仍需跨相位与子区间一致才更可信，不构成预测承诺。"
+          : "均值差 |t|<2，统计差异不显著，仅作历史条件分布描述。"
+        : Math.abs(tVal) >= 2
+          ? "Mean difference has |t|≥2. With many signal×asset cells, roughly 1 in 20 can pass by chance alone; cross-phase and subsample consistency matter. Not a forecast guarantee."
+          : "Mean difference has |t|<2 and is not statistically significant; descriptive only.";
+      dynamicClaimText = zh
+        ? `当前状态「${curLabel}」：未来 ${horizon}M ${assetName(assetId)}非重叠条件收益均值 ${fmtSigned(ev.mean, 2)}%，非本状态补集均值 ${fmtSigned(ev.complement.mean, 2)}%（均值差 ${fmtSigned(ev.diffMean, 2)}%，相对补集${relZh}），Welch t=${ev.t ?? "—"}；条件中位 ${fmtSigned(ev.median, 2)}% vs 全样本基线中位 ${fmtSigned(base.median, 2)}%，胜率 ${fmtPlain(ev.winRate, 1)}%（基线 ${fmtPlain(base.winRate, 1)}%），代表相位 n=${ev.n}。${sigNote}${phaseText}。`
+        : `In the "${curLabel}" state, ${assetName(assetId)} mean non-overlapping return over ${horizon}M is ${fmtSigned(ev.mean, 2)}% vs non-state complement ${fmtSigned(ev.complement.mean, 2)}% (diff ${fmtSigned(ev.diffMean, 2)}%, ${relEn} complement), Welch t=${ev.t ?? "—"}; median ${fmtSigned(ev.median, 2)}% vs unconditional median ${fmtSigned(base.median, 2)}%, win rate ${fmtPlain(ev.winRate, 1)}% (baseline ${fmtPlain(base.winRate, 1)}%), representative n=${ev.n}. ${sigNote} ${phaseText}.`;
+    }
+  }
+
   return (
     <>
       <section className="page-hero">
@@ -164,8 +245,8 @@ export default function AssetMapping() {
               <h1>{zh ? "信号与资产收益" : "Signals and asset returns"}</h1>
               <p className="lead">
                 {zh
-                  ? "条件收益为信号状态出现后持有 N 个月的中位收益，与同一样本期无条件中位数比较。宏观信号滞后 1 个月，按非重叠抽样，入场为月末次一交易日收盘。"
-                  : "Conditional returns are the median return over N months after a signal state, compared with the same-sample unconditional median. Macro signals are lagged one month; samples are non-overlapping; entry is the next close after month-end."}
+                  ? "条件收益按多相位贪心非重叠抽样计算，t 检验比较本状态与非本状态补集（两组互斥且各自非重叠），方向与均值差同号。资产采用含分红的 ETF 全收益口径，宏观信号滞后 1 个月，入场为信号月末次一交易日收盘。"
+                  : "Conditional returns use multi-phase greedy non-overlapping sampling; Welch t compares this state with the non-state complement (mutually exclusive, internally non-overlapping groups), and direction follows the mean difference. Assets use dividend-adjusted ETF total returns, macro signals are lagged one month, and entry is the close after signal month-end."}
               </p>
             </div>
             <div className="page-hero-stats">
@@ -199,7 +280,8 @@ export default function AssetMapping() {
                 ))}
                 <span className="control-label" style={{ marginLeft: 10 }}>{zh ? "矩阵指标" : "Matrix metric"}</span>
                 {([
-                  ["excessMedian", zh ? "超额中位" : "Excess median"],
+                  ["diffMean", zh ? "均值差(vs补集)" : "Mean diff (comp.)"],
+                  ["excessMedian", zh ? "中位超额(vs全样本)" : "Median excess"],
                   ["median", zh ? "条件中位" : "Cond. median"],
                   ["winRate", zh ? "胜率" : "Win rate"],
                 ] as [MetricKey, string][]).map(([key, label]) => (
@@ -254,17 +336,18 @@ export default function AssetMapping() {
                 )}
               </div>
               <div className="panel-body">
-                <p className="claim-text" style={{ marginBottom: 8 }}>{zh ? signal.claim.text : signal.claim.textEn ?? signal.claim.text}</p>
+                <p className="claim-text" style={{ marginBottom: 8 }}>{dynamicClaimText}</p>
                 <div className="matrix-scroll">
                   <table className="metric-table">
                     <thead>
                       <tr>
                         <th>{zh ? "状态" : "State"}</th>
-                        <th>{zh ? "样本" : "n"}</th>
-                        <th>{zh ? "中位" : "Median"}</th>
-                        <th>{zh ? "均值" : "Mean"}</th>
+                        <th title={zh ? "代表相位样本数（括号内为各起始相位范围）" : "Representative-phase n (range across phases)"}>{zh ? "样本 n" : "n"}</th>
+                        <th>{zh ? "条件均值" : "Mean"}</th>
+                        <th>{zh ? "补集均值" : "Comp. mean"}</th>
+                        <th>{zh ? "均值差" : "Diff mean"}</th>
+                        <th>{zh ? "条件中位" : "Median"}</th>
                         <th>{zh ? "胜率" : "Win rate"}</th>
-                        <th>{zh ? "超额中位" : "Excess med."}</th>
                         <th>t</th>
                         <th>{zh ? "结论" : "Call"}</th>
                       </tr>
@@ -275,16 +358,29 @@ export default function AssetMapping() {
                           <td>
                             <span className={toneClass(state.tone)}>{zh ? state.label : state.labelEn ?? state.id}</span>
                           </td>
-                          <td>{m ? m.n : "—"}</td>
-                          <td className={directionClass(m?.median ?? null)}>{m ? fmtSigned(m.median, 2) : "—"}</td>
+                          <td>
+                            {m ? m.n : "—"}
+                            {m?.phase && m.phase.nMin !== m.phase.nMax && (
+                              <div style={{ fontSize: 10, color: "var(--muted)" }}>({m.phase.nMin}–{m.phase.nMax})</div>
+                            )}
+                          </td>
                           <td className={directionClass(m?.mean ?? null)}>{m ? fmtSigned(m.mean, 2) : "—"}</td>
+                          <td>{m?.complement ? fmtSigned(m.complement.mean, 2) : "—"}</td>
+                          <td className={directionClass(m?.diffMean ?? null)}>{m ? fmtSigned(m.diffMean ?? null, 2) : "—"}</td>
+                          <td className={directionClass(m?.median ?? null)}>{m ? fmtSigned(m.median, 2) : "—"}</td>
                           <td>{m ? `${fmtPlain(m.winRate, 1)}%` : "—"}</td>
-                          <td className={directionClass(m?.excessMedian ?? null)}>{m ? fmtSigned(m.excessMedian, 2) : "—"}</td>
                           <td>{m?.t === null || m?.t === undefined ? "—" : fmtPlain(m.t, 2)}</td>
                           <td>
                             {m ? (
-                              <span className={m.enough ? "tag tag-live" : "tag tag-stale"}>
-                                {m.enough ? (zh ? "可检验" : "Testable") : zh ? "样本不足" : "Thin"}
+                              <span
+                                className={m.enough && Math.abs(m.t ?? 0) >= 2 ? "tag tag-live" : m.enough ? "tag tag-neutral" : "tag tag-stale"}
+                                title={m.phase ? `相位方向一致占比 ${m.phase.posDiffShare ?? "—"}%，样本达标相位 ${m.phase.enoughPhases}/${m.phase.nPhases}` : ""}
+                              >
+                                {!m.enough
+                                  ? zh ? "样本不足" : "Thin"
+                                  : Math.abs(m.t ?? 0) >= 2
+                                    ? zh ? "差异较明显" : "Notable"
+                                    : zh ? "差异不显著" : "Insignificant"}
                               </span>
                             ) : (
                               "—"
@@ -293,16 +389,17 @@ export default function AssetMapping() {
                         </tr>
                       ))}
                       <tr>
-                        <td>{zh ? "无条件基线" : "Baseline"}</td>
+                        <td>{zh ? "全样本基线" : "Uncond. baseline"}</td>
                         <td>{cell?.baseline?.n ?? "—"}</td>
-                        <td className={directionClass(cell?.baseline?.median ?? null)}>
-                          {cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}
-                        </td>
                         <td className={directionClass(cell?.baseline?.mean ?? null)}>
                           {cell?.baseline ? fmtSigned(cell.baseline.mean, 2) : "—"}
                         </td>
-                        <td>{cell?.baseline ? `${fmtPlain(cell.baseline.winRate, 1)}%` : "—"}</td>
                         <td>—</td>
+                        <td>—</td>
+                        <td className={directionClass(cell?.baseline?.median ?? null)}>
+                          {cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}
+                        </td>
+                        <td>{cell?.baseline ? `${fmtPlain(cell.baseline.winRate, 1)}%` : "—"}</td>
                         <td>—</td>
                         <td>—</td>
                       </tr>
@@ -311,8 +408,8 @@ export default function AssetMapping() {
                 </div>
                 <p className="chart-note" style={{ marginTop: 8, padding: 0 }}>
                   {zh
-                    ? `当前状态：${signal.current?.stateLabel ?? "—"}；条件中位 ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"}%，基线 ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}%。样本少于 ${research.meta.minSamples} 个不出具结论。`
-                    : `Current state: ${signal.current?.stateLabelEn ?? "—"}; conditional median ${currentMetrics ? fmtSigned(currentMetrics.median, 2) : "—"}% vs baseline ${cell?.baseline ? fmtSigned(cell.baseline.median, 2) : "—"}%. Fewer than ${research.meta.minSamples} samples yields no call.`}
+                    ? `当前状态：${signal.current?.stateLabel ?? "—"}；“均值差”= 条件均值 − 非本状态补集均值（补集为该代表相位样本中所有非本状态观测，与条件组互斥且各自非重叠），t 亦由这两组计算，故均值差与 t 始终同号。代表相位 n<${research.meta.minSamples} 标“样本不足”。`
+                    : `Current state: ${signal.current?.stateLabelEn ?? "—"}. Mean diff = conditional mean − non-state complement mean (mutually exclusive and individually non-overlapping groups on the same representative phase), so diffMean and Welch t always share sign. Representative n < ${research.meta.minSamples} is marked thin.`}
                 </p>
               </div>
             </article>
@@ -335,7 +432,7 @@ export default function AssetMapping() {
             <div className="panel-head">
               <h3>{zh ? "当前状态矩阵（信号 × 资产）" : "Current-state matrix (signal × asset)"}</h3>
               <span className="hint">
-                {horizon}M · {metric === "excessMedian" ? (zh ? "超额中位收益" : "Excess median") : metric === "median" ? (zh ? "条件中位收益" : "Conditional median") : zh ? "胜率" : "Win rate"}
+                {horizon}M · {metric === "diffMean" ? (zh ? "均值差（条件均值 − 补集均值）" : "Mean diff (cond − comp)") : metric === "excessMedian" ? (zh ? "中位超额（相对全样本基线中位）" : "Median excess vs baseline") : metric === "median" ? (zh ? "条件中位收益（绝对值）" : "Conditional median return") : zh ? "胜率（绝对值）" : "Win rate"}
               </span>
             </div>
             <div className="panel-body matrix-scroll">
@@ -358,14 +455,15 @@ export default function AssetMapping() {
                         </div>
                       </td>
                       {assets.map((a) => {
-                        const m = s.current ? s.backtests?.[a.id]?.[String(horizon)]?.states?.[s.current.state] : null;
+                        const bt = s.backtests?.[a.id]?.[String(horizon)];
+                        const m = s.current ? bt?.states?.[s.current.state] : null;
                         const v = m && m.enough ? metricValue(m, metric) : null;
                         return (
                           <td
                             key={a.id}
                             className="cell-heat"
-                            style={{ ...cellHeat(v, metric, P.red, P.green), cursor: "pointer" }}
-                            title={m ? `n=${m.n}, median=${fmtSigned(m.median, 2)}, baseline=${fmtSigned(m.baseline?.median ?? null, 2)}` : ""}
+                            style={{ ...cellHeat(v, metric, P.red, P.green, bt?.baseline?.winRate, horizon), cursor: "pointer" }}
+                            title={m ? `n=${m.n} (${m.phase ? `${m.phase.nMin}–${m.phase.nMax}` : "—"}), mean=${fmtSigned(m.mean, 2)}, compMean=${fmtSigned(m.complement?.mean ?? null, 2)}, diffMean=${fmtSigned(m.diffMean ?? null, 2)}, t=${m.t ?? "—"}` : ""}
                             onClick={(ev) => {
                               ev.stopPropagation();
                               setSignalId(s.id);
@@ -384,8 +482,8 @@ export default function AssetMapping() {
             <div className="panel-body" style={{ paddingTop: 6 }}>
               <p className="chart-note" style={{ padding: 0 }}>
                 {zh
-                  ? `每格为该信号当前状态下的条件指标，样本少于 ${research.meta.minSamples} 个显示 —；红色高于基线（胜率高于 50%），绿色低于。点击行切换信号，点击单元格同时切换资产。`
-                  : `Each cell is the conditional metric for the signal's current state; fewer than ${research.meta.minSamples} samples shows —. Red is above baseline / win rate above 50%, green below. Click a row to switch signal, a cell to switch asset too.`}
+                  ? `每格为该信号当前状态在代表相位的条件指标，样本少于 ${research.meta.minSamples} 个显示 —（薄样本不涂色块）。均值差、超额中位与条件中位均按正负着色（红正绿负）；胜率按相对该资产全样本基线胜率的高低着色（不固定对 50%）。收益色阶随持有期 √H 缩放。点击行切换信号，点击单元格同时切换资产。`
+                  : `Each cell shows the representative-phase metric for the signal's current state; n < ${research.meta.minSamples} shows —. Mean diff / median excess / conditional median are red when positive and green when negative; win rate is colored by deviation from that asset's unconditional baseline win rate. Return color scale scales with √H. Click a row to switch signal, a cell to switch asset too.`}
               </p>
             </div>
           </div>
@@ -402,16 +500,31 @@ export default function AssetMapping() {
               </div>
               <div className="panel-body">
                 {eventOption ? (
-                  <EChart option={eventOption} height={280} ariaLabel={zh ? "事件研究路径" : "Event study paths"} />
+                  <>
+                    <EChart option={eventOption} height={280} ariaLabel={zh ? "事件研究路径" : "Event study paths"} />
+                    <p className="chart-note" style={{ marginTop: 4, padding: 0 }}>
+                      {zh
+                        ? "基准为状态切换信号日收盘。阴影带为当前（或首个）状态的均值 ±1 倍截面标准误（SE = σ/√n，不含重叠窗口间相关性修正），tooltip 中括号 n 为该交易日仍有效的历史事件数（末端窗口自然衰减）。"
+                        : "Rebased to the signal close on the switch date. Shaded band is mean ±1 cross-sectional SE for the current (or first) state; tooltip n shows how many historical events still have data at that trading day."}
+                    </p>
+                  </>
                 ) : (
-                  <p className="muted">{zh ? "该信号或资产暂无足够的状态切换事件。" : "No sufficient state-switch events for this signal/asset."}</p>
+                  <p className="muted">
+                    {signal.events && Object.keys(signal.events).length
+                      ? zh
+                        ? `该信号的事件路径预计算在主资产与核心资产池（${Object.keys(signal.events).map(assetName).join("、")}）内，当前所选「${assetName(assetId)}」不在事件池中；请切换资产查看，或参考上方该资产的条件收益表。`
+                        : `Event paths for this signal are precomputed for its asset pool (${Object.keys(signal.events).map(assetName).join(", ")}), which excludes ${assetName(assetId)}. Switch asset above or use the conditional return table.`
+                      : zh
+                        ? "该信号历史状态切换次数不足（少于 2 次），无法构建事件路径。"
+                        : "Fewer than two state-switch events in history; event path unavailable."}
+                  </p>
                 )}
               </div>
             </article>
 
             <article className="panel">
               <div className="panel-head">
-                <h3>{zh ? "资产统计（2018 起）" : "Asset statistics (since 2018)"}</h3>
+                <h3>{zh ? "资产统计（含分红全收益口径，2018 起）" : "Asset stats (total-return basis, since 2018)"}</h3>
               </div>
               <div className="panel-body matrix-scroll">
                 <table className="metric-table">

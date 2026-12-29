@@ -16,10 +16,11 @@ import {
   REGIME_QUADRANTS,
   TIERS,
 } from "./registry.mjs";
-import { fetchHousePrices, fetchMacroBundle, EASTMONEY_SOURCE } from "./sources/eastmoney.mjs";
+import { fetchHousePrices, fetchMacroBundle, fetchShiborBundle, EASTMONEY_SOURCE, SHIBOR_SOURCE } from "./sources/eastmoney.mjs";
 import { fetchAssetBundle, fetchMarketBundle, MARKET_SOURCE, ASSET_SOURCE } from "./sources/market.mjs";
 import { fetchSocialFinancing, MOFCOM_SOURCE } from "./sources/mofcom.mjs";
-import { fetchPbcAnchor, PBC_SOURCE } from "./sources/pbc.mjs";
+import { fetchPbcBundle, PBC_SOURCE } from "./sources/pbc.mjs";
+import { fetchMofBundle, MOF_SOURCE } from "./sources/mof.mjs";
 import { buildSeries } from "./transforms/series.mjs";
 import { buildScores } from "./transforms/scores.mjs";
 import { enrichIndicators } from "./transforms/enrich.mjs";
@@ -56,12 +57,17 @@ async function main() {
   log(`[MacroChina] 开始同步 ${formatBeijingDate(startedAt)}（北京时间）`);
 
   // 1. 数据源并行抓取；单个来源失败不直接终止（有缓存则降级，无缓存则显式告警）。
-  const [macroRes, houseRes, marketRes, socialRes, pbcRes, assetRes] = await Promise.all([
+  const [macroRes, houseRes, marketRes, socialRes, pbcRes, assetRes, mofRes, shiborRes] = await Promise.all([
     fetchMacroBundle(),
     fetchHousePrices(),
     fetchMarketBundle(),
-    fetchSocialFinancing(),
-    fetchPbcAnchor().catch((error) => ({
+    fetchSocialFinancing().catch((error) => ({
+      data: null,
+      fromCache: false,
+      cachedAt: null,
+      error: String(error?.message ?? error),
+    })),
+    fetchPbcBundle().catch((error) => ({
       data: null,
       fromCache: false,
       cachedAt: null,
@@ -73,15 +79,29 @@ async function main() {
       cachedAt: null,
       error: String(error?.message ?? error),
     })),
+    fetchMofBundle().catch((error) => ({
+      data: null,
+      fromCache: false,
+      cachedAt: null,
+      error: String(error?.message ?? error),
+    })),
+    fetchShiborBundle().catch((error) => ({
+      data: null,
+      fromCache: false,
+      cachedAt: null,
+      error: String(error?.message ?? error),
+    })),
   ]);
 
   for (const [name, res] of [
     ["东方财富宏观报表", macroRes],
     ["70 城房价", houseRes],
     ["高频行情", marketRes],
-    ["商务部社融增量", socialRes],
-    ["人民银行报告锚点", pbcRes],
+    ["商务部社融历史增量", socialRes],
+    ["人民银行社融报告序列", pbcRes],
     ["资产价格行情", assetRes],
+    ["财政部收支报告", mofRes],
+    ["Shibor 短端利率", shiborRes],
   ]) {
     if (res.fromCache) log(`  ! ${name} 使用缓存降级：${res.error}`);
     else if (res.error) log(`  ! ${name} 失败：${res.error}`);
@@ -93,14 +113,29 @@ async function main() {
   if (assetRes.data?.errors?.length) {
     log(`  ! 资产行情部分失败：${assetRes.data.errors.join("；")}`);
   }
+  if (macroRes.data?._partialErrors?.length) {
+    log(`  ! 宏观报表部分使用旧缓存补齐：${macroRes.data._partialErrors.join("；")}`);
+  }
 
   // 2. 构造序列
   const { series, internals } = buildSeries({
     macro: macroRes.data,
-    market: { ...(marketRes.data ?? {}), assets: assetRes.data?.series ?? {} },
+    market: {
+      ...(marketRes.data ?? {}),
+      assets: assetRes.data?.series ?? {},
+      indexSeries: assetRes.data?.indexSeries ?? {},
+    },
     social: socialRes.data,
     housePrices: houseRes.data,
-    pbcAnchor: pbcRes.data,
+    pbcAnchor: pbcRes.data?.anchor ?? null,
+    pbcMonthly: pbcRes.data?.monthlyFlows ?? [],
+    pbcStockYoy: pbcRes.data?.stockYoy ?? [],
+    mof: mofRes.data ?? {},
+    shibor: shiborRes.data ?? {},
+    pbcMlt: {
+      household: pbcRes.data?.householdMltMonthly ?? [],
+      corp: pbcRes.data?.corpMltMonthly ?? [],
+    },
   });
 
   // 3. 五因子评分
@@ -128,9 +163,14 @@ async function main() {
   const map = Object.fromEntries(indicators.map((i) => [i.id, i]));
 
   // 5. 自动叙述（中文为主，英文同规则另生成一份）
+  const m2Ind = map.m2_yoy;
+  const pbcAnchorRaw = pbcRes.data?.anchor ?? null;
+  const pbcAnchor = pbcAnchorRaw
+    ? { ...pbcAnchorRaw, m2Yoy: pbcAnchorRaw.m2Yoy ?? m2Ind?.latest ?? null }
+    : null;
   const narrativeCtx = {
     regime,
-    pbcAnchor: pbcRes.data,
+    pbcAnchor,
     asOfMonth,
     asOfDate,
   };
@@ -175,6 +215,7 @@ async function main() {
         "consumer_confidence",
       ]),
       ...sourceState(macroRes),
+      partialErrors: macroRes.data?._partialErrors ?? [],
     },
     {
       id: "eastmoney-house",
@@ -195,13 +236,21 @@ async function main() {
     {
       id: "mofcom",
       ...MOFCOM_SOURCE,
-      latestDate: latestOf(indicators, ["sf_increment"]),
+      latestDate: (() => {
+        const max = (socialRes.data ?? []).reduce((a, r) => {
+          const s = String(r.date ?? "");
+          const d = s.length === 6 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-01` : "";
+          return d > a ? d : a;
+        }, "");
+        return max || null;
+      })(),
       ...sourceState(socialRes),
     },
     {
       id: "pbc",
       ...PBC_SOURCE,
-      latestDate: pbcRes.data?.date ?? null,
+      note: `${PBC_SOURCE.note}（差分续接月数 ${internals.sfSplice?.extendedMonths?.length ?? 0}，重叠月对账最大差 ${internals.sfSplice?.crossCheckMaxDiffYi ?? "—"} 亿元）`,
+      latestDate: pbcAnchor?.date ?? null,
       ...sourceState(pbcRes),
     },
     {
@@ -210,6 +259,18 @@ async function main() {
       latestDate: latestOf(indicators, ["csi300"]),
       ...sourceState(assetRes),
       partialErrors: assetRes.data?.errors ?? [],
+    },
+    {
+      id: "mof-fiscal",
+      ...MOF_SOURCE,
+      latestDate: latestOf(indicators, ["fiscal_exp_yoy", "land_revenue_yoy"]),
+      ...sourceState(mofRes),
+    },
+    {
+      id: "eastmoney-shibor",
+      ...SHIBOR_SOURCE,
+      latestDate: latestOf(indicators, ["shibor_1w", "shibor_3m"]),
+      ...sourceState(shiborRes),
     },
   ].map((s) => ({ ...s, ...(SOURCE_STATUS_EN[s.id] ?? {}) }));
 
@@ -231,8 +292,9 @@ async function main() {
     categories: Object.fromEntries(Object.entries(CATEGORIES).map(([id, c]) => [id, { ...c, labelEn: CATEGORY_EN[id] ?? c.label }])),
     model: MODEL,
     quadrants: Object.fromEntries(Object.entries(REGIME_QUADRANTS).map(([id, q]) => [id, { ...q, ...(QUADRANT_EN[id] ?? {}) }])),
-    pbcAnchor: pbcRes.data ?? null,
+    pbcAnchor: pbcAnchor ?? null,
     sfAnchor: internals.sfAnchor ?? null,
+    sfSplice: internals.sfSplice ?? null,
     homeKpis: HOME_KPIS,
     sourceStatus,
     domains: DOMAINS,
@@ -295,6 +357,7 @@ async function main() {
     sources: sourceStatus,
     pbcAnchor: meta.pbcAnchor,
     sfAnchor: meta.sfAnchor,
+    sfSplice: meta.sfSplice,
     validation: meta.validation,
     staleIndicators: indicators.filter((i) => i.stale).map((i) => ({ id: i.id, name: i.name, nameEn: i.nameEn, latestDate: i.latestDate, reason: i.staleReason })),
     research: {
@@ -322,7 +385,7 @@ async function main() {
     fs.writeFile(path.join(DATA_DIR, "claim-ledger.json"), JSON.stringify(ledger, null, 2), "utf8"),
   ]);
 
-  log(`[MacroChina] 同步完成：${indicators.length} 个指标（特色 ${tierCounts.featured} / 特别 ${tierCounts.special} / 特殊 ${tierCounts.synthetic}）`);
+  log(`[MacroChina] 同步完成：${indicators.length} 个指标（研究域组织，历史 tier 仅作兼容字段保留）`);
   log(`  研究域：${DOMAINS.length} 个；信号 ${research.meta.signalCount} 个；资产 ${research.meta.assets.length} 类；有效判断 ${research.signals.filter((s) => s.claim.status === "active").length} 个；台账 ${ledger.length} 条（已结算 ${ledger.filter((e) => e.resolved).length}）`);
   log(`  数据截止：高频 ${asOfDate}，月度评分 ${asOfMonth}`);
   log(`  当前象限：${regime.current.quadrantLabel}（增长 Z ${regime.current.growthZ} / 价格 Z ${regime.current.priceZ} / 综合 ${regime.current.compositeScore}）`);

@@ -64,6 +64,7 @@ export function buildNarrativesEn(map, ctx) {
   const y10 = I("cgb_10y");
   const spread = I("term_spread");
   const realRate = I("real_rate_10y");
+  const shibor1w = I("shibor_1w");
   const rebar = I("rebar_futures");
   const iron = I("iron_ore_futures");
   const copper = I("copper_futures");
@@ -135,10 +136,11 @@ export function buildNarrativesEn(map, ctx) {
     }`;
 
   const creditText =
-    `Credit: M2 ${fmt(m2.latest, 1)}% YoY, M1 ${fmt(m1.latest, 1)}% YoY, M1-M2 spread ${fmt(scissors.latest, 1)}pp; ` +
-    `new RMB loans ${fmt(loan.latest, 0)} (CNY 100mn, YoY ${fmt(loan.yoyPct, 1, true)}%). ` +
-    `${pbcStockYoy !== null ? `The latest PBoC report puts TSF stock growth at ${fmt(pbcStockYoy, 1)}% YoY for ${pbcAnchor.date.slice(0, 7)}, M2 at ${fmt(pbcAnchor.m2Yoy, 1)}% and the official TSF-M2 gap at ${fmt(pbcSpread, 1, true)}pp. ` : ""}` +
-    `On the flow basis, the credit impulse is ${fmt(impulse.latest, 2)}pp (latest ${impulse.latestDate.slice(0, 7)}, lagging) and the derived TSF-M2 gap is ${fmt(sfM2.latest, 2)}pp. ` +
+    `Credit: TSF stock growth at ${fmt(pbcStockYoy ?? sfM2.latest + m2.latest, 1)}% YoY` +
+    `${pbcAnchor?.date ? ` (${pbcAnchor.date.slice(0, 7)} PBoC report)` : ""}, M2 at ${fmt(m2.latest, 1)}% YoY and the TSF-M2 gap at ${fmt(sfM2.latest, 2)}pp; ` +
+    `M1 at ${fmt(m1.latest, 1)}% YoY with the M1-M2 spread at ${fmt(scissors.latest, 1)}pp; ` +
+    `new RMB loans at ${fmt(loan.latest, 0)} (CNY 100mn, YoY ${fmt(loan.yoyPct, 1, true)}%). ` +
+    `The credit impulse is ${fmt(impulse.latest, 2)}pp (data month ${impulse.latestDate.slice(0, 7)}${impulse.stale ? ", lagging" : ""}) with a 3-month momentum of ${fmt(I("credit_momentum").latest, 2)}pp. ` +
     `The credit conditions score is ${fmt(cur.creditScore, 1)} — ${ord(I("credit_condition").percentile)} percentile of its history — and ${creditWord}.`;
 
   const externalText =
@@ -146,11 +148,25 @@ export function buildNarrativesEn(map, ctx) {
     `FX reserves ${fmt(fx.latest, 0)} (USD 100mn), USD/CNH ${fmt(usdcnh.latest, 4)} (${fmt(usdcnh.yoyPct, 1, true)}% over the past year). ` +
     `The external score is ${fmt(cur.externalScore, 1)}, ${extRank}; import growth is ${importsI.latest > exportsI.latest ? "faster than exports, so external momentum is fading — though imports are also distorted by prices and base effects" : "slower than exports, so external momentum is firm"} (imports are shown for domestic-demand context and are not part of the external factor).`;
 
+function bandNoteEn(cur) {
+  if (!cur.quadrantRaw || cur.quadrantRaw === cur.quadrant) return "";
+  const lbl = QUADRANT_EN[cur.quadrantRaw]?.labelEn ?? cur.quadrantRaw;
+  return `Hysteresis note: on the raw zero line the month maps to ${lbl}, but neither axis reversed beyond the ±0.2σ band relative to the prior confirmed quadrant (growth Z ${fmt(cur.growthZ, 2, true)}, price Z ${fmt(cur.priceZ, 2, true)}), so the prior quadrant is retained. `;
+}
+function stagStructureNoteEn(cur) {
+  if (cur.quadrant !== "stagflation" || !Number.isFinite(cur.cpiZ) || !Number.isFinite(cur.ppiZ)) return "";
+  return cur.ppiZ > cur.cpiZ + 0.4
+    ? `Price structure: PPI Z (${fmt(cur.ppiZ, 2)}) is well above CPI Z (${fmt(cur.cpiZ, 2)}), so the elevated price score mainly reflects upstream PPI cost pressure rather than broad consumer inflation. `
+    : `Price structure: CPI Z (${fmt(cur.cpiZ, 2)}) and PPI Z (${fmt(cur.ppiZ, 2)}) both matter, with consumer prices contributing relatively more. `;
+}
+
   const regimeText =
     `Cycle position: growth Z ${fmt(cur.growthZ, 2)} and price Z ${fmt(cur.priceZ, 2)} place the month in the "${qEn.labelEn}" quadrant (${qEn.shortEn}). ` +
     `The composite score is ${fmt(cur.compositeScore, 1)} (prior ${fmt(regime.prev?.compositeScore, 1)}); the five factors are growth ${fmt(cur.growthScore, 1)}, prices ${fmt(cur.priceScore, 1)}, ` +
     `credit ${fmt(cur.creditScore, 1)}, external ${fmt(cur.externalScore, 1)} and policy liquidity ${fmt(cur.liquidityScore, 1)}. ` +
     `Policy liquidity is ${liquidityWord.replace("policy liquidity is ", "")}: the 10Y CGB yield is ${fmt(y10.latest, 4)}% (${y10Position}), the 10Y-2Y spread ${fmt(spread.latest, 2)}pp and the 10Y real yield ${fmt(realRate.latest, 2)}%. ` +
+    `Shibor 1W is ${fmt(shibor1w?.latest, 3)}% and, together with the 10Y and real yields, forms a pure interest-rate liquidity factor. ` +
+    `${bandNoteEn(cur)}${stagStructureNoteEn(cur)}` +
     `What the model implies: ${qEn.descEn}`;
 
   const specialText =

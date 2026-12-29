@@ -148,32 +148,62 @@ export const MARKET_SOURCE = {
 // ───────────────────────── 资产价格（研究域回测用） ─────────────────────────
 
 const TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get";
+const EASTMONEY_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get";
+const EM_HEADERS = { Referer: "https://quote.eastmoney.com/" };
 const ASSET_START = "2018-01-01";
 
 /**
- * 资产映射回测所用的可交易/可投资代理。
- * 指数为价格指数（不含股息），ETF 取前复权价（含分红再投资），商品为连续合约（不含展期损益）。
+ * 资产映射回测所用的可投资全收益代理（secid 为东方财富市场代码，fqt=1 前复权含分红再投资）。
+ * 权益类全部改用对应宽基/风格 ETF 前复权价（含分红再投资、可交易、含费率与跟踪误差），
+ * 避免用不含股息的价格指数与含票息/全收益的债券和黄金 ETF 直接对比。
+ * 宏观指标 csi300 仍保留沪深300价格指数（indexSecid = 1.000300），由 indexSeries 单独提供。
  */
 export const ASSET_TARGETS = [
-  { id: "csi300", symbol: "sh000300", name: "沪深300", nameEn: "CSI 300", kind: "equity", note: "A 股大盘核心宽基，价格指数不含股息。" },
-  { id: "csi500", symbol: "sh000905", name: "中证500", nameEn: "CSI 500", kind: "equity", note: "A 股中盘宽基，价格指数不含股息。" },
-  { id: "csi1000", symbol: "sh000852", name: "中证1000", nameEn: "CSI 1000", kind: "equity", note: "A 股小盘宽基，价格指数不含股息。" },
-  { id: "chinext", symbol: "sz399006", name: "创业板指", nameEn: "ChiNext", kind: "equity", note: "成长风格代理，价格指数不含股息。" },
-  { id: "sse50", symbol: "sh000016", name: "上证50", nameEn: "SSE 50", kind: "equity", note: "大盘价值风格代理，价格指数不含股息。" },
-  { id: "csi_dividend", symbol: "sh000922", name: "中证红利", nameEn: "CSI Dividend", kind: "equity", note: "高股息风格代理，价格指数不含股息。" },
-  { id: "bond_10y_etf", symbol: "sh511260", name: "十年国债ETF", nameEn: "10Y CGB ETF", kind: "bond", note: "长久期利率债总回报代理，前复权价含票息再投资；非中债指数官方收益。" },
-  { id: "gold_etf", symbol: "sh518880", name: "黄金ETF", nameEn: "Gold ETF", kind: "commodity", note: "人民币计价黄金总回报代理，前复权价含展期与费用影响。" },
+  { id: "csi300", secid: "1.510300", symbol: "sh510300", indexSecid: "1.000300", fqt: 1, name: "沪深300ETF", nameEn: "CSI 300 ETF", kind: "equity", note: "510300 前复权收盘价，含分红再投资（全收益代理，含管理费与跟踪误差）。" },
+  { id: "csi500", secid: "1.510500", symbol: "sh510500", fqt: 1, name: "中证500ETF", nameEn: "CSI 500 ETF", kind: "equity", note: "510500 前复权收盘价，含分红再投资（全收益代理）。" },
+  { id: "csi1000", secid: "1.512100", symbol: "sh512100", fqt: 1, name: "中证1000ETF", nameEn: "CSI 1000 ETF", kind: "equity", note: "512100 前复权收盘价，含分红再投资（全收益代理）。" },
+  { id: "chinext", secid: "0.159915", symbol: "sz159915", fqt: 1, name: "创业板ETF", nameEn: "ChiNext ETF", kind: "equity", note: "159915 前复权收盘价，含分红再投资（成长风格全收益代理）。" },
+  { id: "sse50", secid: "1.510050", symbol: "sh510050", fqt: 1, name: "上证50ETF", nameEn: "SSE 50 ETF", kind: "equity", note: "510050 前复权收盘价，含分红再投资（大盘价值全收益代理）。" },
+  { id: "csi_dividend", secid: "1.510880", symbol: "sh510880", fqt: 1, name: "红利ETF(510880)", nameEn: "Dividend ETF (510880)", kind: "equity", note: "510880（跟踪上证红利指数）前复权价，2018 年起连续，作为红利风格全收益代理。" },
+  { id: "bond_10y_etf", secid: "1.511260", symbol: "sh511260", fqt: 1, name: "十年国债ETF", nameEn: "10Y CGB ETF", kind: "bond", note: "长久期利率债总回报代理，前复权价含票息再投资；非中债指数官方收益。" },
+  { id: "gold_etf", secid: "1.518880", symbol: "sh518880", fqt: 1, name: "黄金ETF", nameEn: "Gold ETF", kind: "commodity", note: "人民币计价黄金总回报代理，前复权价含展期与费用影响。" },
 ];
 
 export const ASSET_SOURCE = {
   id: "market-assets",
-  name: "腾讯证券行情（指数 / ETF）",
-  publisher: "中证指数公司 / 深交所 / 上交所",
-  url: "https://gu.qq.com/",
-  note: "A 股宽基与风格指数、十年国债 ETF、黄金 ETF 日线收盘价；指数为价格指数，ETF 为前复权价（含分红再投资），用于信号回测的资产映射。",
+  name: "东方财富证券行情（ETF 全收益代理）",
+  publisher: "东方财富（汇总沪深交易所行情）",
+  url: "https://quote.eastmoney.com/",
+  note: "资产回测与台账使用 ETF 前复权收盘价（含分红再投资）；腾讯行情作为备用源。指标库中的沪深300读数仍为官方价格指数（不含股息）。",
 };
 
-/** 腾讯日线接口：按 640 根为一页向前翻页，覆盖 2018-01 至今。 */
+/** 东方财富日 K：一次请求覆盖 2018 以来全量日线（fqt=1 前复权，fqt=0 不复权），返回 [[date, close]] 升序。 */
+async function fetchEastmoneyKline(secid, fqt, cutoff) {
+  const params = new URLSearchParams({
+    secid,
+    klt: "101",
+    fqt: String(fqt),
+    beg: ASSET_START.replace(/-/g, ""),
+    end: cutoff.replace(/-/g, ""),
+    lmt: "10000",
+    fields1: "f1,f2,f3,f4,f5,f6",
+    fields2: "f51,f53",
+  });
+  const json = await requestJson(`${EASTMONEY_KLINE}?${params.toString()}`, { headers: EM_HEADERS });
+  const arr = json?.data?.klines;
+  if (!Array.isArray(arr) || !arr.length) throw new Error(`东方财富 ${secid} 无有效 K 线`);
+  const series = arr
+    .map((line) => {
+      const cols = String(line).split(",");
+      return [cols[0].slice(0, 10), Number(cols[1])];
+    })
+    .filter(([d, c]) => d >= ASSET_START && d <= cutoff && Number.isFinite(c) && c > 0)
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (!series.length) throw new Error(`东方财富 ${secid} 区间为空`);
+  return series;
+}
+
+/** 腾讯日线（备用源）：按 640 根为一页向前翻页。 */
 async function fetchTencentKline(symbol, cutoff) {
   const rows = new Map();
   let end = cutoff;
@@ -202,20 +232,35 @@ async function fetchTencentKline(symbol, cutoff) {
   return series;
 }
 
-/** 抓取资产价格日线（供研究域回测使用），与高频指标源分离，单独缓存降级。 */
+/** 抓取资产价格日线（供研究域回测使用）：东方财富主源 + 腾讯备用，单独缓存降级。 */
 export async function fetchAssetBundle() {
   return withCache("market-assets", async () => {
     const cutoff = todayShanghai();
     const errors = [];
     const series = {};
+    const indexSeries = {};
     const results = await Promise.allSettled(
-      ASSET_TARGETS.map(async (t) => [t.id, await fetchTencentKline(t.symbol, cutoff)]),
+      ASSET_TARGETS.map(async (t) => {
+        try {
+          return [t.id, await fetchEastmoneyKline(t.secid, t.fqt ?? 1, cutoff)];
+        } catch (emErr) {
+          const fallback = await fetchTencentKline(t.symbol, cutoff);
+          errors.push(`${t.name} 东方财富失败已切腾讯：${emErr?.message ?? emErr}`);
+          return [t.id, fallback];
+        }
+      }),
     );
     results.forEach((r, i) => {
       if (r.status === "fulfilled") series[r.value[0]] = r.value[1];
       else errors.push(`${ASSET_TARGETS[i].name}: ${r.reason?.message ?? r.reason}`);
     });
+    // 沪深300官方价格指数：供宏观指标 csi300 读数与 FCI/高频指标权益动量使用（不含股息）
+    try {
+      indexSeries.csi300 = await fetchEastmoneyKline("1.000300", 0, cutoff);
+    } catch (e) {
+      errors.push(`沪深300价格指数: ${e?.message ?? e}`);
+    }
     if (!Object.keys(series).length) throw new Error(`资产行情全部失败：${errors.join("；")}`);
-    return { series, errors, cutoff };
+    return { series, indexSeries, errors, cutoff };
   });
 }

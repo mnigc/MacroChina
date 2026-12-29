@@ -38,7 +38,7 @@ export const QUADRANT_EN = {
   stagflation: {
     labelEn: "Stagflation Risk",
     shortEn: "Growth↓ Prices↑",
-    descEn: "Growth momentum is fading while price pressure stays elevated; policy has to balance support against inflation.",
+    descEn: "Growth momentum is fading while price pressure is elevated (confirmed outside a ±0.2σ band). If driven mainly by upstream PPI while CPI stays mild, it signals a cost shock rather than broad demand overheating.",
   },
   slowdown: {
     labelEn: "Low-Inflation Slowdown",
@@ -54,14 +54,19 @@ export const SOURCE_EN = {
   "商务部数据中心（转载人民银行口径）": "MOFCOM Data Center (PBoC data)",
   "海关总署": "General Administration of Customs",
   "财政部": "Ministry of Finance",
+  "财政部（国库司财政收支）": "Ministry of Finance (Treasury)",
+  "全国银行间同业拆借中心（Shibor）": "NIFC (Shibor)",
   "新浪财经行情（上期所 / 大商所 / 外汇交易中心）": "Sina Finance (SHFE / DCE / CFETS)",
   "腾讯证券行情（中证指数 / 交易所）": "Tencent Securities (CSI / exchanges)",
+  "东方财富证券行情（沪深交易所）": "Eastmoney Securities (SSE / SZSE)",
   "中债国债收益率曲线": "ChinaBond CGB Yield Curve",
   "MacroChina 模型合成": "MacroChina model",
 };
 
 export const VIA_EN = {
   "东方财富数据中心": "Eastmoney Data Center",
+  "东方财富": "Eastmoney",
+  "财政部官网": "mof.gov.cn",
   "人民银行官网": "pbc.gov.cn",
   "商务部": "MOFCOM",
   "新浪财经": "Sina Finance",
@@ -75,7 +80,7 @@ export const NOTES_EN = [
   "Auto-narratives and composite scores are rule-generated for personal research only and are not investment advice.",
 ];
 
-/** 40 个指标的英文名称、简称、说明与口径（与 registry.mjs 一一对应）。 */
+/** 指标的英文名称、简称、说明与口径（与 registry.mjs 一一对应）。 */
 export const INDICATOR_EN = {
   gdp_yoy: {
     name: "Real GDP YoY",
@@ -165,7 +170,7 @@ export const INDICATOR_EN = {
     name: "Total Social Financing (flow)",
     shortName: "TSF flow",
     description: "Monthly net financing provided to the real economy — loans, bonds, equities, off-balance-sheet credit and government bonds.",
-    methodology: "PBoC definition, monthly history redistributed by the MOFCOM Data Center; that source lags, so the latest month follows PBoC reports.",
+    methodology: "PBoC definition: exact historical monthly flows (in CNY 100mn) redistributed by MOFCOM, spliced seamlessly onto monthly flows differenced from cumulative YTD figures in the latest 16 PBoC Financial Statistics Reports (Jan = YTD; rounding precision ±0.01 trillion CNY). Contiguous month-by-month extension only, with no missing-month gaps.",
   },
   fx_reserves: {
     name: "FX Reserves",
@@ -272,14 +277,14 @@ export const INDICATOR_EN = {
   policy_liquidity: {
     name: "Policy & Liquidity Score",
     shortName: "Policy liquidity",
-    description: "Standardized composite of the 10Y yield, real rate, M2 and fiscal stance, with 50 as the historical mean.",
-    methodology: "Rate inputs use inverted Z scores (lower yields = easier policy): 10Y CGB 35%, 10Y real rate 25%, M2 YoY 20%, fiscal stance 20%; score = 50 + 15×Z.",
+    description: "Interest-rate liquidity score combining Shibor 1W, the 10Y CGB yield and the 10Y real rate; higher scores mean easier rate conditions.",
+    methodology: "All inputs are rate prices with inverted rolling Z (lower rates = easier): Shibor 1W month-end 35%, 10Y CGB month-end 35%, 10Y real rate 30%; fiscal variables and M2 are excluded, minimum coverage 60%; score = 50 + 15×Z.",
   },
   credit_impulse: {
     name: "Credit Impulse (TSF flow / GDP)",
     shortName: "Credit impulse",
     description: "Change in the twelve-month flow of total social financing as a share of nominal GDP — the marginal push of credit to the economy.",
-    methodology: "Credit impulse = (TSF_TTM_t ÷ GDP_TTM_t − TSF_TTM_{t-12} ÷ GDP_TTM_{t-12}) × 100. TSF TTM rolls up monthly flows; GDP TTM uses the latest published quarter as of each month, with no look-ahead.",
+    methodology: "Credit impulse = (TSF_TTM_t ÷ GDP_TTM_t − TSF_TTM_{t-12} ÷ GDP_TTM_{t-12}) × 100. TSF TTM sums 12 consecutive calendar months of monthly flows (spliced MOFCOM history plus PBoC YTD-differenced tail; TTM is omitted if any month is missing); GDP TTM uses the latest published quarter as of each month, with no look-ahead.",
   },
   m1_m2_scissors: {
     name: "M1-M2 Spread",
@@ -291,7 +296,7 @@ export const INDICATOR_EN = {
     name: "TSF Stock YoY − M2 YoY (derived)",
     shortName: "TSF-M2 spread",
     description: "Derived TSF stock growth minus M2 growth — whether credit is expanding faster than the broad money stock.",
-    methodology: "The stock series is built from the official PBoC stock balance anchor plus monthly flows, then year-over-year growth is computed and M2 YoY subtracted (not the official stock YoY directly); the latest official stock YoY is shown separately and not spliced into this series.",
+    methodology: "Historical TSF stock YoY is calibrated from the official PBoC stock anchor and monthly flows; the extended months use official TSF stock YoY published in PBoC reports (contiguous, no single-point jumps), minus same-month M2 YoY.",
   },
   real_rate_10y: {
     name: "10Y Real Yield",
@@ -306,10 +311,10 @@ export const INDICATOR_EN = {
     methodology: "Nominal GDP YoY (cumulative, from current-price levels) minus real GDP YoY; an approximation of the deflator growth, not an official NBS number.",
   },
   fiscal_relative_strength: {
-    name: "Fiscal Stance",
-    shortName: "Fiscal stance",
-    description: "Nominal GDP growth minus cumulative fiscal revenue growth — a directional proxy for how supportive fiscal policy is.",
-    methodology: "Nominal GDP YoY (quarterly value carried forward to months) minus cumulative fiscal revenue YoY; directional only, not a full fiscal impulse (which needs spending and deficit data).",
+    name: "Nominal Growth – Fiscal Revenue Gap",
+    shortName: "Nominal–revenue gap",
+    description: "Nominal GDP YoY minus cumulative fiscal revenue YoY; a positive value means revenue is growing slower than nominal output (tax-base or tax-rebate effects), not proof of fiscal easing.",
+    methodology: "Nominal GDP YoY (quarterly, publication-lagged) minus fiscal revenue cumulative YoY (pp); removed from the liquidity factor and kept only for display alongside direct spending indicators.",
   },
   external_momentum: {
     name: "External Momentum",
@@ -320,20 +325,20 @@ export const INDICATOR_EN = {
   csi300: {
     name: "CSI 300 Index",
     shortName: "CSI 300",
-    description: "Close of the core A-share large-cap index; used in the financial conditions index, the high-frequency activity gauge and asset-mapping backtests (price index, excluding dividends).",
-    methodology: "Tencent Securities daily closes (sh000300), paginated back to 2018; a market-state and backtest benchmark, not an official total-return series.",
+    description: "Close of the core A-share large-cap price index (excluding dividends); used in the high-frequency price momentum gauge. Asset-mapping backtests use dividend-adjusted CSI 300 ETF total-return proxies and the FCI no longer includes equity momentum.",
+    methodology: "Daily close of the CSI 300 index (000300) from Eastmoney (Tencent as backup) since 2018; a price index excluding dividends. Total-return backtests use the forward-adjusted 510300 ETF.",
   },
   fci: {
     name: "China Financial Conditions Index (MacroChina FCI)",
     shortName: "FCI",
-    description: "A composite of real rates, credit impulse, CNY, A-share performance and the term spread; 0 is the historical mean, positive means easier financial conditions.",
-    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): real rate (inverted) 30%, credit impulse 25%, USD/CNH 3M change (inverted) 15%, CSI 300 3M return 20%, term spread 10%; missing components are re-weighted; no look-ahead.",
+    description: "Composite of real rates, credit impulse, USD/CNH and the term spread; 0 is the historical mean, positive means easier conditions. Excludes equity price momentum to avoid target-asset autocorrelation.",
+    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): real rate (inverted) 30%, credit impulse 30%, USD/CNH 3M change (inverted) 20%, term spread 20%; month axis follows credit impulse availability and requires at least 75% weight coverage; no look-ahead.",
   },
   property_chain: {
     name: "Property Chain Prosperity Index",
     shortName: "Property chain",
-    description: "Composite of home-price diffusion, 70-city price YoY, rebar and iron ore YoY; 0 is the historical mean.",
-    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): diffusion 30%, 70-city YoY 30%, rebar YoY 20%, iron ore YoY 20%; missing components re-weighted; no look-ahead.",
+    description: "Composite of home-price diffusion, 70-city price YoY, land-sale revenue YoY, rebar and iron ore YoY; 0 is the historical mean.",
+    methodology: "Equal-weighted 20% each: home-price diffusion, 70-city YoY (combined home-price weight cut from 60% to 40%), land-sale revenue cumulative YoY, rebar YoY and iron ore YoY. Months without land-revenue data (Jan) are skipped and weight coverage below 80% is rejected.",
   },
   policy_gap: {
     name: "Policy Stance Gap (10Y yield residual)",
@@ -348,16 +353,16 @@ export const INDICATOR_EN = {
     methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): PPI 40%, PMI−50 35%, real rate (inverted) 25%; industrial profits data is unavailable, so this is a price-sentiment-financing-cost proxy.",
   },
   export_volume_proxy: {
-    name: "Export Volume Proxy (exports − PPI)",
-    shortName: "Export volume",
-    description: "Export value YoY minus PPI YoY as a proxy for export volume growth, stripping out price effects.",
-    methodology: "Export value USD YoY minus PPI YoY (percentage points); PPI is a domestic industrial price index, not an export price index, so this is directional only.",
+    name: "Exports – PPI Spread",
+    shortName: "Exports–PPI gap",
+    description: "USD export value YoY minus domestic PPI YoY, showing nominal export growth relative to factory-gate prices; it is not a real export volume growth series.",
+    methodology: "Export value USD YoY minus PPI YoY (pp); PPI is a domestic producer price, not an export price index, and commodity price spikes can push the spread well above actual volume growth.",
   },
   highfreq_activity: {
-    name: "High-Frequency Market Activity Index",
-    shortName: "HF activity",
-    description: "Daily risk-appetite and real-demand gauge from 20-day moves in copper, rebar, iron ore, CSI 300 and USD/CNH; 0 is the historical mean.",
-    methodology: "Each component's 20-trading-day return is Z-scored over a rolling 250-day window (120 min, clipped at ±2.5) and weighted: copper 30%, rebar 20%, iron ore 15%, CSI 300 20%, USD/CNH (inverted) 15%; missing components re-weighted; no look-ahead.",
+    name: "High-Frequency Market Price Momentum",
+    shortName: "HF price momentum",
+    description: "Daily market price momentum from 20-day moves in copper, rebar, iron ore, CSI 300 and USD/CNH; 0 is the historical mean. Measures price risk appetite, not physical output.",
+    methodology: "Each component's 20-trading-day return is Z-scored over a rolling 250-day window (120 min, clipped at ±2.5) and weighted: copper 30%, rebar 20%, iron ore 15%, CSI 300 20%, USD/CNH (inverted) 15%; minimum weight coverage 60%; no look-ahead.",
   },
   credit_momentum: {
     name: "Credit Impulse 3M Momentum",
@@ -366,16 +371,52 @@ export const INDICATOR_EN = {
     methodology: "Credit impulse_t minus credit impulse_{t-3} (percentage points).",
   },
   fiscal_momentum: {
-    name: "Fiscal Stance 6M Momentum",
-    shortName: "Fiscal momentum",
-    description: "Six-month change in the fiscal relative strength (nominal GDP YoY minus fiscal revenue YoY).",
-    methodology: "Fiscal relative strength_t minus t-6 (percentage points); positive means revenue is weakening relative to nominal growth (looser), though tax-base weakness can also drive it.",
+    name: "Fiscal Spending 6M Momentum",
+    shortName: "Spending momentum",
+    description: "Six-month change in cumulative general public budget expenditure YoY — directly measures whether fiscal spending is accelerating.",
+    methodology: "Expenditure cumulative YoY_t minus t-6 (pp); positive means spending growth is faster than six months ago. Skips months lacking a t-6 counterpart (such as Jan).",
   },
   m2_gdp_gap: {
     name: "M2 minus Nominal GDP Gap",
     shortName: "M2-GDP",
     description: "M2 YoY minus nominal GDP YoY — the redundancy of money supply relative to nominal output; a widening positive gap usually means ample liquidity.",
     methodology: "M2 YoY minus nominal GDP YoY (percentage points); nominal GDP is carried forward at publication timing: month-end t uses only quarters ending on or before t−1.",
+  },
+  shibor_1w: {
+    name: "Shibor Overnight-Week (1W)",
+    shortName: "Shibor 1W",
+    description: "1-week Shanghai Interbank Offered Rate — a direct gauge of short-end interbank funding conditions.",
+    methodology: "Daily NIFC Shibor fixing (annualised %) aggregated by Eastmoney (INDICATOR_ID=101); month-end values enter the policy liquidity factor with inverted Z.",
+  },
+  shibor_3m: {
+    name: "Shibor 3-Month",
+    shortName: "Shibor 3M",
+    description: "3-month Shibor fixing — the key benchmark for negotiable certificates of deposit and medium-term interbank funding.",
+    methodology: "Daily NIFC Shibor fixing (annualised %) via Eastmoney (INDICATOR_ID=203).",
+  },
+  fiscal_exp_yoy: {
+    name: "Fiscal Expenditure YoY (YTD)",
+    shortName: "Fiscal spending",
+    description: "Year-to-date cumulative YoY growth of general public budget expenditure — tracks the pace of fiscal outlays directly.",
+    methodology: "Parsed from MOF monthly Fiscal Revenue & Expenditure reports ('1–N month cumulative'); January is not published separately (Jan–Feb combined release).",
+  },
+  land_revenue_yoy: {
+    name: "Land-Sale Revenue YoY (YTD)",
+    shortName: "Land revenue",
+    description: "Year-to-date cumulative YoY growth of state-owned land-use rights sale revenue — bridges developer land buying and local government fund revenue.",
+    methodology: "Parsed from MOF Fiscal Revenue & Expenditure reports; YTD cumulative YoY (some earlier releases disclosed only the YoY rate without the level).",
+  },
+  household_mlt_loan: {
+    name: "Household MLT Loan Monthly Flow",
+    shortName: "Household MLT loans",
+    description: "Monthly net increase in household medium- and long-term loans (mostly mortgages), capturing household leverage demand for housing.",
+    methodology: "Differenced from year-to-date PBoC Financial Statistics Report figures (converted to CNY 100mn, negative changes allowed) between adjacent months of the same year only; gaps are never interpolated.",
+  },
+  corp_mlt_loan: {
+    name: "Corporate MLT Loan Monthly Flow",
+    shortName: "Corporate MLT loans",
+    description: "Monthly net increase in corporate (institution) medium- and long-term loans, proxying capex financing appetite free of bill-financing noise.",
+    methodology: "Differenced from YTD PBoC report figures (CNY 100mn, negative changes allowed) between adjacent months of the same year only.",
   },
 };
 
@@ -396,18 +437,28 @@ export const SOURCE_STATUS_EN = {
     noteEn: "Commodity futures, offshore yuan and CGB yields, updated on trading days.",
   },
   mofcom: {
-    nameEn: "MOFCOM Data · TSF flow",
+    nameEn: "MOFCOM Data · TSF flow (history)",
     publisherEn: "MOFCOM (PBoC data)",
-    noteEn: "Monthly total social financing flow; lags the official release by several months.",
+    noteEn: "Exact monthly TSF flow history (lags by months); months after its cutoff are extended continuously from PBoC cumulative-flow differences.",
   },
   pbc: {
     nameEn: "PBoC · Financial Statistics Report",
     publisherEn: "People's Bank of China",
-    noteEn: "Official TSF stock and YoY, M2, parsed from the PBoC website as the stock anchor.",
+    noteEn: "Recent ~40 PBoC reports parsed for TSF stock, M2 and MLT loan YTD flows; adjacent-month YTD differences extend monthly flows without cross-gap interpolation.",
+  },
+  "mof-fiscal": {
+    nameEn: "Ministry of Finance · Fiscal Revenue & Expenditure",
+    publisherEn: "Ministry of Finance (Treasury Department)",
+    noteEn: "Monthly cumulative reports parsed directly from mof.gov.cn for general public budget expenditure and land-sale revenue YoY (and government fund expenditure).",
+  },
+  "eastmoney-shibor": {
+    nameEn: "Shibor (NIFC) via Eastmoney Data Center",
+    publisherEn: "National Interbank Funding Center (via Eastmoney)",
+    noteEn: "Daily Shibor 1W and 3M fixings for interbank liquidity pricing and the liquidity factor.",
   },
   "market-assets": {
-    nameEn: "Tencent Securities · Indices and ETFs",
-    publisherEn: "CSI / SSE / SZSE",
-    noteEn: "A-share style indices, the 10Y CGB ETF and the gold ETF daily closes, used as asset-mapping backtest vehicles.",
+    nameEn: "Eastmoney Securities · Total-return ETF proxies",
+    publisherEn: "Eastmoney (SSE / SZSE quotes)",
+    noteEn: "Forward-adjusted ETF closes (dividends reinvested) for backtests and ledger; the CSI 300 macro indicator itself remains the official price index.",
   },
 };

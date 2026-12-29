@@ -45,12 +45,10 @@ export function validateDataset(dataset, registryMap) {
     if (ind.stale) warnings.push(`${ind.id}（${ind.name}）：${ind.staleReason}`);
   }
 
-  const counts = { featured: 0, special: 0, synthetic: 0 };
-  for (const ind of indicators) counts[ind.tier] = (counts[ind.tier] ?? 0) + 1;
   addCheck(
-    "三层指标均有覆盖",
-    counts.featured > 0 && counts.special > 0 && counts.synthetic > 0,
-    `特色 ${counts.featured} / 特别 ${counts.special} / 特殊 ${counts.synthetic}`,
+    "指标均绑定研究域",
+    indicators.every((ind) => typeof ind.domain === "string" && ind.domain.length > 0),
+    "按研究域覆盖替代历史三层 tier 非空校验",
   );
 
   const regime = dataset.regime;
@@ -76,9 +74,15 @@ export function validateDataset(dataset, registryMap) {
     warnings.push("缺少人民银行最新报告锚点，首页社融存量同比将回退到推算序列");
   }
 
+  // 社融拼接对账：央行差分单月增量与商务部重叠月份偏差应处于四舍五入精度内
+  const splice = dataset.meta?.sfSplice;
+  if (splice && splice.crossCheckOverlapCount > 0 && (splice.crossCheckMaxDiffYi ?? 0) > 150) {
+    warnings.push(`商务部与央行差分社融增量重叠月最大偏差 ${splice.crossCheckMaxDiffYi} 亿元，超出四舍五入容忍范围，请核对口径`);
+  }
+
   // 数据新鲜度：官方月度指标（非 stale）不应落后数据月 3 个月以上
   for (const ind of indicators) {
-    if (ind.tier === "synthetic" || ind.frequency === "daily" || ind.stale) continue;
+    if (ind.frequency === "daily" || ind.stale) continue;
     if ((ind.lagMonths ?? 0) >= 3) warnings.push(`${ind.id} 最新数据滞后 ${ind.lagMonths} 个月`);
   }
 
@@ -114,6 +118,12 @@ export function validateDataset(dataset, registryMap) {
     profit_cycle: [-6, 6],
     highfreq_activity: [-6, 6],
     m2_gdp_gap: [-30, 40],
+    fiscal_exp_yoy: [-30, 40],
+    land_revenue_yoy: [-80, 150],
+    shibor_1w: [0, 15],
+    shibor_3m: [0, 15],
+    household_mlt_loan: [-20000, 35000],
+    corp_mlt_loan: [-20000, 50000],
   };
   const byId = new Map(indicators.map((i) => [i.id, i]));
   for (const [id, [lo, hi]] of Object.entries(BOUNDS)) {
@@ -125,7 +135,7 @@ export function validateDataset(dataset, registryMap) {
   }
 
   // 跳变检查：最新一期变化超过过去 60 期变化标准差的 5 倍（流量类指标季节性跳变属正常，跳过）
-  const FLOW_LIKE = new Set(["rmb_loan_new", "sf_increment", "trade_balance", "credit_impulse", "external_momentum", "fiscal_relative_strength"]);
+  const FLOW_LIKE = new Set(["rmb_loan_new", "sf_increment", "trade_balance", "credit_impulse", "external_momentum", "fiscal_relative_strength", "household_mlt_loan", "corp_mlt_loan"]);
   for (const ind of indicators) {
     if (FLOW_LIKE.has(ind.id) || ind.frequency !== "monthly" || (ind.history?.length ?? 0) < 36) continue;
     const vals = ind.history.slice(-61).map(([, v]) => v);

@@ -1,6 +1,18 @@
 import { round } from "../lib/stats.mjs";
 import { REGIME_QUADRANTS } from "../registry.mjs";
 
+function bandNote(cur) {
+  return cur.quadrantRaw && cur.quadrantRaw !== cur.quadrant
+    ? `滞回缓冲说明：本月增长 Z（${fmt(cur.growthZ, 2, true)}）与价格 Z（${fmt(cur.priceZ, 2, true)}）虽按零线阈值落入「${REGIME_QUADRANTS[cur.quadrantRaw]?.label ?? cur.quadrantRaw}」，但相对上一确认象限未反向突破 ±0.2σ 缓冲带，故延续当前象限（轴附近 Z 值允许略低于或略高于零）。`
+    : "";
+}
+function stagStructureNote(cur) {
+  if (cur.quadrant !== "stagflation" || !Number.isFinite(cur.cpiZ) || !Number.isFinite(cur.ppiZ)) return "";
+  return cur.ppiZ > cur.cpiZ + 0.4
+    ? `价格结构提示：PPI Z（${fmt(cur.ppiZ, 2)}）明显高于 CPI Z（${fmt(cur.cpiZ, 2)}），价格温度偏高主要由上游工业品价格拉动、终端 CPI 温和，更偏成本端价格冲击而非全面需求过热。`
+    : `价格结构提示：CPI Z（${fmt(cur.cpiZ, 2)}）与 PPI Z（${fmt(cur.ppiZ, 2)}）共同作用，终端消费价格对价格温度贡献相对突出。`;
+}
+
 function fmt(value, digits = 1, withSign = false) {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   const s = Number(value).toFixed(digits);
@@ -54,6 +66,7 @@ export function buildNarratives(map, ctx) {
   const y10 = I("cgb_10y");
   const spread = I("term_spread");
   const realRate = I("real_rate_10y");
+  const shibor1w = I("shibor_1w");
   const rebar = I("rebar_futures");
   const iron = I("iron_ore_futures");
   const copper = I("copper_futures");
@@ -122,11 +135,11 @@ export function buildNarratives(map, ctx) {
     `${cpi.latest < 1.5 && ppi.latest > 2 ? "上游工业品价格偏强、终端 CPI 仍温和，价格压力更多集中在工业品端，而非全面需求拉动。" : ppi.latest > cpi.latest ? "PPI 高于 CPI，中下游利润空间仍受成本端约束。" : "价格结构整体较为均衡。"}`;
 
   const creditText =
-    `信用端，M2 同比 ${fmt(m2.latest, 1)}%，M1 同比 ${fmt(m1.latest, 1)}%，M1-M2 剪刀差 ${fmt(scissors.latest, 1)}pp；` +
+    `信用端，${pbcAnchor?.date ? `${pbcAnchor.date.slice(0, 7)} 社融存量同比 ${fmt(pbcStockYoy ?? sfM2.latest, 1)}%` : `社融存量同比 ${fmt(sfM2.latest + m2.latest, 1)}%`}，` +
+    `M2 同比 ${fmt(m2.latest, 1)}%，社融-M2 差 ${fmt(sfM2.latest, 2)}pp；M1 同比 ${fmt(m1.latest, 1)}%，M1-M2 剪刀差 ${fmt(scissors.latest, 1)}pp；` +
     `新增人民币贷款 ${fmt(loan.latest, 0)} 亿元（同比 ${fmt(loan.yoyPct, 1, true)}%）。` +
-    `${pbcStockYoy !== null ? `人民银行最新报告显示，${pbcAnchor.date.slice(0, 7)} 社融存量同比 ${fmt(pbcStockYoy, 1)}%，M2 同比 ${fmt(pbcAnchor.m2Yoy, 1)}%，官方口径社融-M2 差 ${fmt(pbcSpread, 1, true)}pp。` : ""}` +
-    `增量口径下，信用脉冲最新值 ${fmt(impulse.latest, 2)}pp（${impulse.latestDate.slice(0, 7)}，滞后），` +
-    `社融-M2 推算差 ${fmt(sfM2.latest, 2)}pp。信用条件得分 ${fmt(cur.creditScore, 1)}，处于评分历史 ${fmt(I("credit_condition").percentile, 0)}% 分位，${creditWord}。`;
+    `信用脉冲最新值 ${fmt(impulse.latest, 2)}pp（数据月 ${impulse.latestDate.slice(0, 7)}${impulse.stale ? "，更新滞后" : ""}），` +
+    `3 个月动量 ${fmt(I("credit_momentum").latest, 2)}pp。信用条件得分 ${fmt(cur.creditScore, 1)}，处于评分历史 ${fmt(I("credit_condition").percentile, 0)}% 分位，${creditWord}。`;
 
   const externalText =
     `外部端，出口同比 ${fmt(exportsI.latest, 1)}%，进口同比 ${fmt(importsI.latest, 1)}%，贸易顺差 ${fmt(balance.latest, 1)} 亿美元；` +
@@ -139,6 +152,8 @@ export function buildNarratives(map, ctx) {
     `综合景气得分 ${fmt(cur.compositeScore, 1)}（前值 ${fmt(regime.prev?.compositeScore, 1)}），` +
     `五因子分别为：增长 ${fmt(cur.growthScore, 1)}、价格 ${fmt(cur.priceScore, 1)}、信用 ${fmt(cur.creditScore, 1)}、外部 ${fmt(cur.externalScore, 1)}、政策流动性 ${fmt(cur.liquidityScore, 1)}。` +
     `${liquidityWord}：10 年期国债收益率 ${fmt(y10.latest, 4)}%（${y10Position}），10Y-2Y 期限利差 ${fmt(spread.latest, 2)}pp，10 年期实际收益率 ${fmt(realRate.latest, 2)}%。` +
+    `Shibor 1 周利率 ${fmt(shibor1w?.latest, 3)}% 与上述长端、实际利率共同构成纯利率价格维度的流动性因子。` +
+    `${bandNote(cur)}${stagStructureNote(cur)}` +
     `模型含义：${q.desc}`;
 
   const specialText =
@@ -184,7 +199,7 @@ export function buildNarratives(map, ctx) {
         text: externalText,
       },
       regime: { title: `周期定位：${q.label}象限`, text: regimeText },
-      special: { title: "特别观察：商品价格与房价扩散", text: specialText },
+      special: { title: "市场交叉验证：商品价格与房价扩散", text: specialText },
       risk: { title: "风险提示与口径说明", text: riskText },
     },
   };

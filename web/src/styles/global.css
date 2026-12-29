@@ -614,6 +614,7 @@ ul, ol {
 .tag-neutral { color: var(--muted); background: var(--surface-3); }
 .tag-stale { color: var(--gold-ink); background: var(--gold-soft); }
 .tag-live { color: var(--green); background: var(--green-soft); }
+.tag-breach { color: var(--red-deep); background: var(--red-soft); }
 
 .chip {
   display: inline-flex;

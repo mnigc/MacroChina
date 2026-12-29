@@ -4,13 +4,14 @@ import { useLang } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { paletteFor } from "../lib/chartTheme";
 import { directionClass, fmtPlain, fmtSigned, hitRate, toneClass } from "../lib/research";
+import { fmtNumber } from "../lib/format";
 import type { Research, Signal } from "../lib/types";
 import DomainCard from "./DomainCards";
 import StateBox from "./ui/StateBox";
 
 function topSignals(research: Research): Signal[] {
   return [...research.signals]
-    .filter((s) => s.claim.status === "active" && s.claim.evidence)
+    .filter((s) => s.claim.status === "active" && !s.current?.stale && s.claim.evidence)
     .sort((a, b) => Math.abs(b.claim.evidence?.t ?? 0) - Math.abs(a.claim.evidence?.t ?? 0))
     .slice(0, 4);
 }
@@ -33,7 +34,7 @@ export default function ResearchHome() {
       domains,
       cur,
       hits,
-      active: research.signals.filter((s) => s.claim.status === "active"),
+      active: research.signals.filter((s) => s.claim.status === "active" && !s.current?.stale),
       top: topSignals(research),
     };
   }, [data, research]);
@@ -114,7 +115,9 @@ export default function ResearchHome() {
                   <div className="mapping-cell">
                     <div className="m-label">{zh ? "当前象限" : "Quadrant"}</div>
                     <div className="m-val" style={{ color: P.red }}>{quadrantLabel}</div>
-                    <div className="m-sub">{cur.quadrant} · Z {cur.compositeZ}</div>
+                    <div className="m-sub">
+                      {zh ? "增长 Z" : "Growth Z"} {fmtNumber(cur.growthZ, 2, true)} · {zh ? "价格 Z" : "Price Z"} {fmtNumber(cur.priceZ, 2, true)}
+                    </div>
                   </div>
                   {factors.map(([key, label, score]) => (
                     <div className="mapping-cell" key={key}>
@@ -126,15 +129,15 @@ export default function ResearchHome() {
                 </div>
                 <p className="chart-note" style={{ marginTop: 8, padding: 0 }}>
                   {zh
-                    ? "象限由增长动能与价格温度决定，信用、外部与政策流动性为辅助维度；回测中滞后 1 个月。"
-                    : "Quadrant from growth momentum and price pressure; credit, external and liquidity are cross-checks. Backtests lag by one month."}
+                    ? `象限由增长 Z 与价格 Z 决定，轴零线 ±${data.regime.quadrantBand ?? 0.2}σ 滞回缓冲带内延续上一象限${cur.quadrantRaw && cur.quadrantRaw !== cur.quadrant ? "（本月处于缓冲带内）" : ""}；当落入滞胀象限时请结合 CPI Z（${fmtNumber(cur.cpiZ, 2)}）与 PPI Z（${fmtNumber(cur.ppiZ, 2)}）区分上游成本拉动与终端通胀；回测滞后 1 个月。`
+                    : `Quadrant from growth and price Z with a ±${data.regime.quadrantBand ?? 0.2}σ hysteresis band around zero${cur.quadrantRaw && cur.quadrantRaw !== cur.quadrant ? " (currently inside the band)" : ""}. In stagflation check CPI Z (${fmtNumber(cur.cpiZ, 2)}) vs PPI Z (${fmtNumber(cur.ppiZ, 2)}) to separate upstream cost shocks from consumer inflation. Backtests lag by 1 month.`}
                 </p>
               </div>
             </article>
 
             <article className="panel">
               <div className="panel-head">
-                <h3>{zh ? "本月有效判断" : "Active claims"}</h3>
+                <h3>{zh ? "样本达标判断（按 |t| 排序）" : "Claims with enough samples (by |t|)"}</h3>
                 <span className="hint">{active.length} / {research.signals.length}</span>
               </div>
               <div className="panel-body">
@@ -156,15 +159,15 @@ export default function ResearchHome() {
                             </span>
                           </div>
                           <div className="claim-meta">
-                            {zh ? "条件中位" : "Cond. median"} {ev ? fmtSigned(ev.median, 2) : "—"}% · {zh ? "基线" : "base"}{" "}
-                            {ev ? fmtSigned(ev.baselineMedian, 2) : "—"}% · {zh ? "胜率" : "win"}{" "}
-                            {ev ? `${fmtPlain(ev.winRate, 1)}%` : "—"} · n {ev?.n ?? "—"} · t {ev?.t ?? "—"}
+                            {zh ? "均值差" : "Mean diff"} {ev ? fmtSigned(ev.diffMean ?? null, 2) : "—"} · {zh ? "中位" : "med"}{" "}
+                            {ev ? fmtSigned(ev.median, 2) : "—"}% · t {ev?.t ?? "—"} · n {ev?.n ?? "—"} · {zh ? "胜率" : "win"}{" "}
+                            {ev ? `${fmtPlain(ev.winRate, 1)}%` : "—"}
                           </div>
                         </div>
                       </div>
                     );
                   })}
-                  {!top.length && <p className="muted">{zh ? "暂无达到样本门槛的有效判断。" : "No active claims yet."}</p>}
+                  {!top.length && <p className="muted">{zh ? "暂无达到样本门槛的判断（不代表统计显著）。" : "No claims above the sample threshold (sample sufficiency is not significance)."}</p>}
                 </div>
               </div>
             </article>
@@ -266,6 +269,15 @@ export default function ResearchHome() {
                         </td>
                       </tr>
                     ))}
+                    {!research.ledger.length && (
+                      <tr>
+                        <td colSpan={6} className="muted" style={{ fontSize: 12 }}>
+                          {zh
+                            ? "暂无记录：月末最后一个交易日收盘确认后自动写入，非月末同步只结算到期条目"
+                            : "No entries yet: written at confirmed month-end close; mid-month syncs only settle matured claims"}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

@@ -23,8 +23,8 @@ export async function fetchSocialFinancing() {
 
 export const MOFCOM_SOURCE = {
   id: "mofcom",
-  name: "商务部数据 · 社会融资规模增量",
+  name: "商务部数据 · 社会融资规模增量（历史段）",
   publisher: "商务部数据中心（转载中国人民银行口径）",
   url: "https://data.mofcom.gov.cn/gnmy/shrzgm.shtml",
-  note: "历史月度增量；更新存在滞后，最新月份以人民银行金融统计数据报告为准。",
+  note: "提供精确到亿元的历史月度增量（更新滞后数月）；其截止月之后的连续月份由人民银行《金融统计数据报告》累计增量逐月差分续接，不再存在断月。",
 };

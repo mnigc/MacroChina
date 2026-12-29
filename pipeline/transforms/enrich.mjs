@@ -29,6 +29,8 @@ const PRECISION = {
   credit_momentum: 2,
   fiscal_momentum: 2,
   m2_gdp_gap: 2,
+  shibor_1w: 3,
+  shibor_3m: 3,
 };
 
 const FACTOR_Z_FIELD = {
@@ -45,7 +47,7 @@ function precisionOf(id) {
 }
 
 function sliceStart(def) {
-  if (def.tier === "synthetic") return "2019-01-01";
+  // 历史截断只按频率区分，不再因 tier === "synthetic" 人为截到 2019（保留长历史用于回测与区间对照）
   if (def.frequency === "daily") return "2018-01-01";
   return "2015-01-01";
 }
@@ -117,6 +119,7 @@ export function enrichIndicators(series, ctx) {
     }
     const [latestDate, latest] = history[history.length - 1];
     const prev = history.length > 1 ? history[history.length - 2][1] : null;
+    const prevDate = history.length > 1 ? history[history.length - 2][0] : null;
     const delta = prev === null ? null : round(latest - prev, 4);
     const deltaPct = prev !== null && Math.abs(prev) > 1e-9 ? round((latest / prev - 1) * 100, 2) : null;
     const yearAgo = valueOneYearAgo(history, def);
@@ -165,6 +168,7 @@ export function enrichIndicators(series, ctx) {
       latestDate,
       latest,
       prev,
+      prevDate,
       delta,
       deltaPct,
       yoyPct,

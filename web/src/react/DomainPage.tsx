@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useAssets, useDataset, useResearch } from "../lib/data";
 import { useLang } from "../lib/i18n";
-import { indName, valueWithUnit, changeView, fmtDate } from "../lib/format";
+import { indName, valueWithUnit, changeView, fmtDate, prevRefLabel } from "../lib/format";
 import { directionClass, fmtPlain, fmtSigned, toneClass } from "../lib/research";
-import type { Indicator, RoleKey } from "../lib/types";
+import type { Indicator, RoleKey, Signal } from "../lib/types";
 import Sparkline from "./ui/Sparkline";
 import StateBox from "./ui/StateBox";
 
@@ -25,7 +25,7 @@ function IndicatorCard({ ind }: { ind: Indicator }) {
       </div>
       <div className="ic-value">{valueWithUnit(ind, ind.latest, lang)}</div>
       <div className="ic-sub">
-        {fmtDate(ind.latestDate, ind.frequency)} · {zh ? "较上期" : "vs prev"}{" "}
+        {fmtDate(ind.latestDate, ind.frequency)} · {zh ? `较${prevRefLabel(ind, lang)}` : `vs ${prevRefLabel(ind, lang)}`}{" "}
         <span className={chg.dir === "up" ? "up" : chg.dir === "down" ? "down" : "flat"}>{chg.text}</span>
         {ind.zscore !== null && <> · Z {fmtPlain(ind.zscore, 2)}</>}
       </div>
@@ -58,7 +58,11 @@ export default function DomainPage({ domainId }: Props) {
     const primary = domain.primary
       .map((id) => indicators.find((i) => i.id === id))
       .filter((i): i is Indicator => Boolean(i));
-    const signals = research.signals.filter((s) => s.domain === domainId);
+    // 优先按研究域配置的 signals 数组取信号（支持跨域关联，如通胀域/政策域关联周期象限）；
+    // 配置为空时回退到 signal.domain 归属。
+    const signals: Signal[] = domain.signals?.length
+      ? domain.signals.map((id) => research.signals.find((s) => s.id === id)).filter((s): s is Signal => Boolean(s))
+      : research.signals.filter((s) => s.domain === domainId);
     const assetIds = [...new Set(signals.flatMap((s) => s.primaryAssets))].filter((id) => research.assetStats[id]);
     return { domain, domains, indicators, ordered, primary, signals, assetIds };
   }, [data, research, domainId]);
@@ -69,7 +73,7 @@ export default function DomainPage({ domainId }: Props) {
   }
 
   const { domain, domains, indicators, ordered, primary, signals, assetIds } = view;
-  const activeCount = signals.filter((s) => s.claim.status === "active").length;
+  const activeCount = signals.filter((s) => s.claim.status === "active" && !s.current?.stale).length;
   const assetName = (id: string) => {
     const a = assets?.assets.find((x) => x.id === id);
     return a ? (zh ? a.name : a.nameEn) : id;
@@ -134,8 +138,8 @@ export default function DomainPage({ domainId }: Props) {
                 <h2>{zh ? "信号" : "Signals"}</h2>
                 <span className="sh-note">
                   {zh
-                    ? `条件中位收益 vs 同一样本期无条件基线；样本少于 ${research.meta.minSamples} 个不出具结论`
-                    : `Conditional median vs same-sample baseline; fewer than ${research.meta.minSamples} samples yields no call`}
+                    ? `条件中位 vs 全样本基线；方向与 t 基于均值差对比非本状态补集，样本少于 ${research.meta.minSamples} 个不出具方向结论`
+                    : `Conditional median vs unconditional baseline; direction and t compare mean difference against the non-state complement; n < ${research.meta.minSamples} yields no call`}
                 </span>
               </div>
               <a className="section-link" href="/mapping">
@@ -181,8 +185,11 @@ export default function DomainPage({ domainId }: Props) {
                           <td>{ev ? ev.n : "—"}</td>
                           <td>
                             <span className={s.claim.status === "active" ? "tag tag-live" : "tag tag-stale"}>
-                              {s.claim.status === "active" ? (zh ? "有效" : "Active") : zh ? "样本不足" : "Thin sample"}
+                              {s.claim.status === "active" ? (zh ? "样本达标" : "n sufficient") : zh ? "样本不足" : "Thin sample"}
                             </span>
+                            <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>
+                              t = {ev?.t ?? "—"}{ev?.t !== null && ev?.t !== undefined && Math.abs(ev.t) >= 2 ? (zh ? " · |t|≥2" : " · |t|≥2") : ""}
+                            </div>
                           </td>
                         </tr>
                       );

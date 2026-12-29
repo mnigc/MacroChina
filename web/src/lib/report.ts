@@ -209,7 +209,7 @@ export function buildReportModel(ds: Dataset, config: ReportConfig): ReportModel
               { label: "价格温度", score: cur.priceScore, z: cur.priceZ, note: "CPI、PPI、平减指数代理、70 城房价同比" },
               { label: "信用条件", score: cur.creditScore, z: cur.creditZ, note: "M2、M1、新增贷款、信用脉冲、社融-M2" },
               { label: "外部环境", score: cur.externalScore, z: cur.externalZ, note: "出口、进口、外储、汇率、沪铜" },
-              { label: "政策流动性", score: cur.liquidityScore, z: cur.liquidityZ, note: "10Y 国债、实际利率、M2、财政相对力度" },
+              { label: "政策流动性", score: cur.liquidityScore, z: cur.liquidityZ, note: "Shibor 1W、10Y 国债、实际利率" },
               { label: "综合景气", score: cur.compositeScore, z: cur.compositeZ, note: "增长 35% + 信用 30% + 外部 20% + 流动性 15%" },
             ]
           : [
@@ -217,7 +217,7 @@ export function buildReportModel(ds: Dataset, config: ReportConfig): ReportModel
               { label: "Prices", score: cur.priceScore, z: cur.priceZ, note: "CPI, PPI, GDP deflator proxy, 70-city price YoY" },
               { label: "Credit", score: cur.creditScore, z: cur.creditZ, note: "M2, M1, new loans, credit impulse, TSF-M2" },
               { label: "External", score: cur.externalScore, z: cur.externalZ, note: "Exports, imports, FX reserves, FX, copper" },
-              { label: "Policy liquidity", score: cur.liquidityScore, z: cur.liquidityZ, note: "10Y CGB, real rate, M2, fiscal stance" },
+              { label: "Policy liquidity", score: cur.liquidityScore, z: cur.liquidityZ, note: "Shibor 1W, 10Y CGB, real rate" },
               { label: "Composite", score: cur.compositeScore, z: cur.compositeZ, note: "Growth 35% + Credit 30% + External 20% + Liquidity 15%" },
             ];
         return {

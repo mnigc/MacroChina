@@ -36,7 +36,7 @@ const factorWeights = weights
       { key: "price", label: "价格因子", labelEn: "Price factor", desc: "价：CPI、PPI、GDP 平减与房价的合成温度", descEn: "Prices: combined temperature of CPI, PPI, GDP deflator and home prices", items: Object.entries(weights.price) },
       { key: "credit", label: "信用因子", labelEn: "Credit factor", desc: "钱：货币供应、信贷、信用脉冲与社融-M2 差", descEn: "Money: money supply, loans, credit impulse and the TSF-M2 gap", items: Object.entries(weights.credit) },
       { key: "external", label: "外部因子", labelEn: "External factor", desc: "外：进出口、外储、汇率与铜价的合成环境", descEn: "External: trade, FX reserves, exchange rate and copper", items: Object.entries(weights.external) },
-      { key: "liquidity", label: "流动性因子", labelEn: "Liquidity factor", desc: "价与量：长端利率、实际利率、M2 与财政力度", descEn: "Price and quantity: long yields, real rate, M2 and fiscal stance", items: Object.entries(weights.liquidity) },
+      { key: "liquidity", label: "流动性因子", labelEn: "Liquidity factor", desc: "纯利率价格：Shibor 1W 短端、10Y 国债长端与实际利率（均反向，下行=宽松）", descEn: "Pure rate prices: Shibor 1W short end, 10Y CGB and real rate (all inverted: lower rates = easier)", items: Object.entries(weights.liquidity) },
     ]
   : [];
 const compositeItems = weights ? Object.entries(weights.composite) : [];
@@ -60,6 +60,8 @@ const cadence: Record<string, string> = {
   mofcom: "月度，转载人民银行口径，通常滞后数月",
   pbc: "月度，约每月 10—14 日发布《金融统计数据报告》",
   "market-assets": "交易日日频，收盘后更新",
+  "mof-fiscal": "月度，财政收支情况报告（1—2 月合并发布，通常每月中下旬）",
+  "eastmoney-shibor": "交易日日频，上午 11:00 报价",
 };
 const cadenceEn: Record<string, string> = {
   "eastmoney-macro": "Monthly, released gradually around the 15th–20th",
@@ -68,6 +70,8 @@ const cadenceEn: Record<string, string> = {
   mofcom: "Monthly, republishing PBoC figures, usually several months behind",
   pbc: "Monthly, Financial Statistics Report around the 10th–14th",
   "market-assets": "Daily on trading days, after the close",
+  "mof-fiscal": "Monthly MOF revenue/expenditure releases (Jan–Feb combined)",
+  "eastmoney-shibor": "Daily on trading days, 11:00 AM fixing",
 };
 
 const statusLabel: Record<string, string> = { live: "实时抓取", "cache-fallback": "缓存降级" };
@@ -168,23 +172,23 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             )
           }
           <div class="formula-block">
-            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ?? 60}…t−1) ) / std(x, t−{model?.zWindowMonths ?? 60}…t−1)</div>
+            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ? model.zWindowMonths - 1 : 59}…t) ) / std(x, t−{model?.zWindowMonths ? model.zWindowMonths - 1 : 59}…t)</div>
             <div><span class="hl">score</span> = clamp( 50 + 15 × z, 0, 100 )</div>
-            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp;（仅对当期有值的分项求和，缺失项剔除后重新归一化）</div>
-            <div><span class="hl">composite</span> = 0.35·增长 + 0.30·信用 + 0.20·外部 + 0.15·流动性</div>
+            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp;（仅对当期有值的分项求和，缺失项剔除后重新归一化，要求可用权重 ≥ 0.6）</div>
+            <div><span class="hl">composite</span> = 0.35·增长 + 0.30·信用 + 0.20·外部 + 0.15·流动性（可用权重 ≥ 0.8）</div>
           </div>
           <p class="mt-18">
-            <strong>无前视：</strong>第 t 期的均值与标准差只使用 t−1 期及之前的数据，窗口内不包含当期值，也不使用全样本均值。
-            因此历史分数不会因为“后来才知道的事”被美化，回看 2020 年或 2022 年的读数时，看到的是当时可得信息下的判断。
+            <strong>无前视（时点可得口径）：</strong>第 t 期的均值与标准差使用<strong>含当期 t 在内</strong>、最近最多 {model?.zWindowMonths ?? 60} 期已发布观测（最少 {model?.zMinMonths ?? 24} 期，截断 ±{model?.zClip ?? 2.5}），不使用全样本均值或 t+1 之后的任何数据。
+            同时，季度 GDP 按发布时点滞后使用（月末 t 只用季末月 ≤ t−1 的季度），实际利率用上月 CPI 减月末 10Y 收益率；回测信号再额外滞后 1 个月用于交易，确保月末信号月末已发布。
           </p>
           <div class="callout">
-            <strong>缺失处理：</strong>某个分项在当月缺失（例如社融增量源滞后），不会用旧值向前填充，而是从加权平均中剔除并把权重重新归一到剩余分项。
-            如果整个因子的覆盖度低于阈值（<code>minCoverage</code>），该因子当期记为空，综合分同步按剩余因子重算。
+            <strong>缺失处理：</strong>某个分项在当月缺失（如社融/财政数据尚未发布），不会用旧值向前填充，而是从加权平均中剔除并把权重重新归一到剩余分项；若可用权重低于 <code>minCoverage</code>（五因子 0.6、综合分 0.8），该因子当期记为空，综合分同步按剩余因子重算。
+            FCI 额外剔除权益价格动量并把月份轴对齐信用脉冲可得月份，避免用目标资产价格预测目标资产或凑出信用脉冲未发布月的伪点。
           </div>
 
           <h2 id="scores">三、打分、象限与自动叙述</h2>
           <p>
-            象限以增长因子 Z（横轴）和价格因子 Z（纵轴）的 0 为分界，把每个月放进四个状态之一；纵轴价格温度单独保留，不进入综合分，避免“涨价即景气”的误读。
+            象限以增长因子 Z（横轴）和价格因子 Z（纵轴）的 0 为零线分界，并设置 <strong>±{model?.quadrantBand ?? 0.2}σ 滞回缓冲带（hysteresis）</strong>：相对上一确认象限，任一坐标轴反向突破缓冲带才确认切换象限，带内波动维持上一象限，减少轴附近的反复翻转。纵轴价格温度不进入综合分，避免“涨价即景气”的误读；落入“滞胀压力”时需同时查看 CPI Z 与 PPI Z：若 PPI Z 明显高于 CPI Z，代表价格温度主要由上游工业品成本拉动、终端 CPI 温和，不直接等同于全面需求过热。
           </p>
           <table class="source-table">
             <thead>
@@ -195,7 +199,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
                 quadrantDefs.map((q) => (
                   <tr>
                     <td><span class="s-name">{q.label}</span></td>
-                    <td><code>{q.rule}</code></td>
+                    <td><code>{q.rule}</code><div class="muted" style="font-size:11px;margin-top:2px">±{model?.quadrantBand ?? 0.2}σ 缓冲带</div></td>
                     <td class="muted">{quadrants[q.id]?.desc ?? ""}</td>
                   </tr>
                 ))
@@ -270,9 +274,9 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             <strong>口径约束：</strong>平台不做“自定义口径重算”来迁就结论。GDP 用累计同比、社零与固投用累计口径推算同比、房价用 70 城环比与同比均值——这些都写在每个指标的 <code>methodology</code> 字段里，不隐藏。
           </div>
           <ul>
-            <li><strong>社融存量是推算值：</strong>官方月度增量源存在数月滞后，且不含存量。平台以人民银行《金融统计数据报告》的存量与同比作为锚点，用月度增量回溯/外推构造连续序列；推算值在名称、说明与详情页均有标注，并随官方数据更新自动校准。</li>
+            <li><strong>社融连续序列（历史段 + 央行差分续接）：</strong>商务部转载的月度增量精确到亿元但滞后数月；平台以人民银行调查统计司近 16 期《金融统计数据报告》的累计增量逐月差分（1 月直接取当月累计）还原最近单月增量，从商务部截止月次月逐月连续顺延，不再产生断月。差分值有四舍五入精度（±0.01 万亿元，约 ±100 亿元），重叠月与商务部精确值自动对账；存量同比历史段按官方存量锚点回溯，延长段直接采用官方存量同比。</li>
             <li><strong>数据修订不追溯改写历史判断：</strong>官方修订后，新快照反映最新口径；旧快照保留原始版本，便于对比。</li>
-            <li><strong>合成指标不是官方数据：</strong>五因子得分、信用脉冲、实际利率、扩散指数、财政相对力度等均由公开数据按显式公式计算，属于平台观点，不是统计发布。</li>
+            <li><strong>合成指标不是官方数据：</strong>五因子得分、信用脉冲、实际利率、扩散指数、名义增长−财政收入缺口、FCI 等均由公开数据按显式公式计算，属于平台观点，不是统计发布。</li>
             <li><strong>高频数据只做验证：</strong>期货、汇率、收益率的单日波动不构成趋势判断；它们进入因子前先做月均值或 3 个月变化处理。</li>
             <li><strong>非投资建议：</strong>{notes[notes.length - 1] ?? "自动叙述与合成分数均由规则生成，仅用于个人研究，不构成投资建议。"}</li>
             <li><strong>外部依赖风险：</strong>数据源均为公开网页/接口，可能限流、改版或临时不可用；此时回退缓存并明确标注，宁可显示“旧但真”的数据，也不用假数据填充。</li>
@@ -280,28 +284,30 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
 
           <h2 id="mapping">六、资产映射、回测与信号记分卡</h2>
           <p>
-            12 个信号映射到 11 类资产，按同一套时点正确、非重叠抽样的规则计算前瞻收益；每个信号的状态规则、持有期与失效条件固定，当前判断每月写入台账并在到期时结算。
+            12 个信号映射到 11 类资产，按同一套时点正确、多相位贪心非重叠抽样的规则计算前瞻收益；每个信号的状态规则、持有期与代码化失效条件固定，当前判断仅在月末最后交易日收盘确认后写入台账，并在到期月完整结束后结算。
           </p>
           <h3>资产与持有期</h3>
           <ul>
-            <li><strong>资产：</strong>沪深300、中证500、中证1000、创业板指、上证50、中证红利（价格指数，不含股息）；十年国债 ETF、黄金 ETF（前复权，含分红再投资）；螺纹钢与沪铜主力连续（不含展期损益）；美元兑离岸人民币（数值上升代表人民币贬值）。</li>
-            <li><strong>持有期：</strong>1、3、6、12 个月，按交易日历在持有期末的月末收盘出场；每个“信号 × 资产 × 持有期”都给出无条件基线（同一样本期）与条件分布。</li>
+            <li><strong>资产（全收益口径）：</strong>权益类统一用宽基/风格 ETF 前复权收盘价（含分红再投资、可交易，含管理费与跟踪误差）：沪深300ETF（510300）、中证500ETF（510500）、中证1000ETF（512100）、创业板ETF（159915）、上证50ETF（510050）、红利ETF（510880，跟踪上证红利指数，作为红利风格代理）；十年国债 ETF（511260）与黄金 ETF（518880）前复权；螺纹钢与沪铜主力连续（不含展期损益）；离岸人民币按<strong>兑美元升值收益指数</strong>（USD/CNH 倒数，起点=100，人民币升值为正收益，与人民币资产方向一致）。指标库里的沪深300读数仍是官方价格指数（000300，不含股息）。行情主源为东方财富日 K（含前复权），腾讯接口作备用。</li>
+            <li><strong>持有期：</strong>仅设 <strong>1 / 3 / 6 个月</strong>。2018-01 以来约 9 年，任何互不重叠的 12 个月窗口在数学上最多只有约 9–10 个样本，永远达不到最小样本门槛 10，故 12M 不再进入信号检验。信号月与出场月都必须完整结束，杜绝用月中最后价冒充月末收盘价。</li>
           </ul>
           <h3>时点与抽样规则</h3>
           <ul>
-            <li><strong>发布滞后：</strong>宏观月频信号统一滞后 1 个月才可用于交易（月末 t 只能使用 t−1 月数据）；日频市场信号（高频市场景气）月末收盘确认、滞后 0。</li>
-            <li><strong>入场与出场：</strong>信号月末后的下一交易日收盘入场，持有期末月末收盘出场；不使用信号日收盘前的任何信息。</li>
-            <li><strong>非重叠抽样：</strong>同一持有期的样本按步长 = 持有期抽取，避免重叠样本虚增显著性；条件组与基线共用同一组样本月份。</li>
-            <li><strong>统计口径：</strong>给出样本数、均值、中位数、胜率、超额与 Welch t 统计量；条件样本少于 10 个不出具结论，只标注“样本不足”。</li>
-            <li><strong>事件研究：</strong>对周期象限、信用脉冲方向、金融条件、政策立场与地产链景气，计算状态切换前后 [-5, +60] 交易日的平均累计收益路径。</li>
+            <li><strong>发布滞后：</strong>宏观月频信号统一滞后 1 个月才可用于交易（月末 t 只能使用 t−1 月数据）；日频市场信号（高频价格动量）月末收盘确认、滞后 0。</li>
+            <li><strong>入场与出场：</strong>信号月末后的下一交易日收盘入场，持有期 H 个月后的到期月末收盘出场；持有窗口起止均以实际交易日历确定。</li>
+            <li><strong>贪心非重叠多相位抽样：</strong>对每个起始相位 o ∈ [0, H−1] 分别贪心抽取：先取锚点后首个候选信号月，之后只取与上一入选月相隔至少 H 个月的候选月（持有窗口互不重叠）。主表指标取自<strong>无条件基线样本数为中位数的代表相位</strong>（保证 n、均值、中位数与 t 来自同一组真实样本）；同时输出跨 H 个相位的样本数范围（nMin–nMax）与方向一致占比（posDiffShare）。相比固定网格 i%H=0，缺信号月会自动向后顺延而不直接丢空位。</li>
+            <li><strong>非状态补集 Welch t 与方向统一：</strong>t 检验与均值差（diffMean）比较“本状态”与<strong>非本状态补集</strong>（同一代表相位样本中所有非本状态观测，与条件组互斥、各自非重叠，满足条件 n + 补集 n = 代表相位总样本 n），不再把条件样本混进对照组。信号方向 direction 取 diffMean 的符号（与 Welch t 恒同号），中位数与相对全样本无条件基线的超额中位作为稳健参考并列展示。</li>
+            <li><strong>统计与多重检验约束：</strong>代表相位条件样本少于 10 个不出具方向结论（标注“样本不足”）。12 信号 × 11 资产 × 多状态存在大量并行比较，纯随机下也约有 5% 格子的 |t|≥2，故“差异较明显”只作筛选提示，需结合跨相位一致性解读。</li>
+            <li><strong>事件研究：</strong>覆盖全部 12 个信号的主资产与核心资产池（csi300 / bond_10y_etf / gold_etf / copper），计算状态切换后 [-5, +60] 交易日平均累计收益路径；同一状态相邻事件至少间隔 10 个交易日，输出截面标准误 se 与各交易日有效事件数 count，前端对当前（或首个）状态绘制均值 ±1SE 阴影带。</li>
           </ul>
           <h3>信号契约与台账</h3>
           <p>
-            每个信号固定指标、状态阈值、发布滞后、持有期、主资产与<strong>失效条件</strong>；当前状态下的条件收益、基线、胜率与 t 值在记分卡中公开。
-            每月同步时把当时有效的判断写入 <code>data/claim-ledger.json</code>（记录入场日/价、到期日、基线中位数与失效条件），到期后按实际收益与基线中位数自动判定命中或落空，事后不可改写。
+            每个信号固定指标、状态阈值、发布滞后、持有期、主资产与<strong>代码化失效条件（falsifier）</strong>：
+            当本信号台账累计已结算判断达到 <strong>4 笔</strong>后，若<strong>方向命中率 &lt; 50%</strong> 且<strong>相对建仓时非本状态补集均值的方向调整平均超额为负</strong>，判为 <code>breached</code>（触发失效）；两者仅其一成立记为 <code>warning</code>（预警），均不满足记为 <code>pass</code>（通过），不足 4 笔记为 <code>accumulating</code>（积累中）。前端展示的失效文字由同一份参数生成，不再出现文字与代码各说各话。
+            只有在<strong>当月最后一个交易日收盘确认</strong>后才把当月样本达标且数据新鲜的判断写入 <code>data/claim-ledger.json</code>（信号月、数据月、入场价待次一交易日收盘后回填、到期日、冻结的补集均值基准 benchmarkMean 与失效条件）；月中同步只结算“到期月已完整结束”的存量条目。命中按 direction 判定（实际收益高于/低于冻结基准），方向调整超额 = direction ×（实际收益 − benchmarkMean）。台账随代码版本化，事后不改写。
           </p>
           <div class="callout red">
-            <strong>回测局限：</strong>未计交易成本、滑点、税费与期货展期损益；指数不含股息；历史关系可能失效；样本长度受数据源限制；t 统计量仅作参考。所有结果仅用于个人研究，不构成投资建议。
+            <strong>回测局限：</strong>未计交易成本、滑点、税费与期货展期损益；ETF 前复权含分红再投资但存在跟踪误差与费率；历史关系可能失效；样本长度受数据源限制；跨相位与跨资产多重比较下的 t 统计量仅作参考。所有结果仅用于个人研究，不构成投资建议。
           </div>
 
           <h2 id="extend">七、可扩展性</h2>
@@ -309,7 +315,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
           <div class="formula-block">
             <div>MacroChina/</div>
             <div>├─ pipeline/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Node 数据管道（零依赖）</div>
-            <div>│ &nbsp;├─ registry.mjs &nbsp;&nbsp;&nbsp;# 指标注册表：50 个指标、研究域、角色、来源、公式</div>
+            <div>│ &nbsp;├─ registry.mjs &nbsp;&nbsp;&nbsp;# 指标注册表：56 个指标、研究域、角色、来源、公式</div>
             <div>│ &nbsp;├─ sources/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 数据源适配器（东财 / 新浪与中债 / 商务部 / 人民银行）</div>
             <div>│ &nbsp;├─ transforms/ &nbsp;&nbsp;&nbsp;# 口径转换 → 自研合成 → 五因子评分 → 富化 → 研究域回测</div>
             <div>│ &nbsp;├─ research-config.mjs # 研究域、信号契约、资产清单</div>
@@ -423,23 +429,22 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             )
           }
           <div class="formula-block">
-            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ?? 60}…t−1) ) / std(x, t−{model?.zWindowMonths ?? 60}…t−1)</div>
+            <div><span class="hl">z</span>(x, t) = ( x(t) − mean(x, t−{model?.zWindowMonths ? model.zWindowMonths - 1 : 59}…t) ) / std(x, t−{model?.zWindowMonths ? model.zWindowMonths - 1 : 59}…t)</div>
             <div><span class="hl">score</span> = clamp( 50 + 15 × z, 0, 100 )</div>
-            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp; (sum over components available in t; missing ones dropped and weights renormalized)</div>
-            <div><span class="hl">composite</span> = 0.35·Growth + 0.30·Credit + 0.20·External + 0.15·Liquidity</div>
+            <div><span class="hl">factor</span> = Σ wᵢ · zᵢ ／ Σ wᵢ &nbsp;&nbsp; (sum over components available in t; missing ones dropped and weights renormalized, min weight coverage 0.6)</div>
+            <div><span class="hl">composite</span> = 0.35·Growth + 0.30·Credit + 0.20·External + 0.15·Liquidity (min coverage 0.8)</div>
           </div>
           <p class="mt-18">
-            <strong>No look-ahead:</strong> the mean and standard deviation for period t use only data up to t−1; the current value is excluded and full-sample statistics are never used.
-            Historical scores are therefore not flattered by hindsight: reading 2020 or 2022 shows the judgement possible with information available then.
+            <strong>No look-ahead (point-in-time availability):</strong> mean and std for month t use the latest up to {model?.zWindowMonths ?? 60} observations <strong>including t itself</strong> (minimum {model?.zMinMonths ?? 24}, clipped at ±{model?.zClip ?? 2.5}) — never full-sample statistics or future data after t.
+            Quarterly GDP is used only once published (quarter-end month ≤ t−1 at month-end t), real rate uses prior-month CPI, and backtest macro signals are lagged an additional month for trading.
           </p>
           <div class="callout">
-            <strong>Missing data:</strong> if a component is missing in the current month (e.g. the TSF increment source lags), its old value is never carried forward; it is dropped from the weighted average and remaining weights are renormalized.
-            If factor coverage falls below the threshold (<code>minCoverage</code>), the factor is empty for that month and the composite is recomputed from the remaining factors.
+            <strong>Missing data:</strong> missing components are never forward-filled; they are dropped from the weighted average only above <code>minCoverage</code> (0.6 for factors, 0.8 for composite), otherwise the score is blank. The FCI excludes equity momentum and aligns its month axis to credit-impulse availability.
           </div>
 
           <h2 id="scores">3. Scores, quadrants and narratives</h2>
           <p>
-            Quadrants split at zero on the growth Z-score (x-axis) and price Z-score (y-axis), placing each month in one of four states; price temperature is kept separate from the composite to avoid reading “higher prices” as “stronger economy”.
+            Quadrants use growth Z (x-axis) and price Z (y-axis) with zero lines and a <strong>±{model?.quadrantBand ?? 0.2}σ hysteresis band</strong>: a switch is confirmed only when at least one axis reverses beyond the band relative to the last confirmed quadrant. Price temperature is kept out of the composite; in “Stagflation Risk”, compare CPI Z and PPI Z to tell upstream cost-driven price pressure from consumer inflation.
           </p>
           <table class="source-table">
             <thead>
@@ -450,7 +455,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
                 quadrantDefs.map((q) => (
                   <tr>
                     <td><span class="s-name">{q.labelEn}</span></td>
-                    <td><code>{q.ruleEn}</code></td>
+                    <td><code>{q.ruleEn}</code><div class="muted" style="font-size:11px;margin-top:2px">±{model?.quadrantBand ?? 0.2}σ band</div></td>
                     <td class="muted">{quadrants[q.id]?.descEn ?? quadrants[q.id]?.desc ?? ""}</td>
                   </tr>
                 ))
@@ -525,7 +530,7 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
             <strong>Definition discipline:</strong> the platform does not recompute custom definitions to fit a conclusion. GDP uses cumulative YoY, retail sales and FAI derive YoY from cumulative levels, home prices use the 70-city MoM and average YoY — all written into each indicator's <code>methodology</code> field, never hidden.
           </div>
           <ul>
-            <li><strong>TSF stock is derived:</strong> the official monthly increment source lags by several months and excludes the stock. The platform anchors on PBoC Financial Statistics Report stock and YoY levels and back/forward-fills with monthly increments to build a continuous series; derived values are labelled in names, descriptions and detail pages and recalibrated as official data updates.</li>
+            <li><strong>Continuous TSF flow (history + PBoC YTD differencing):</strong> MOFCOM's monthly TSF flow history is exact to CNY 100mn but lags by months. The platform parses the latest 16 PBoC Financial Statistics Reports and differences adjacent months' cumulative YTD flows (January = monthly figure directly) to recover recent monthly flows, extending the MOFCOM series strictly month-by-month from its cutoff with no missing-month gaps. Differenced values carry ±0.01 trillion CNY (~±10bn CNY) rounding precision and are cross-checked against overlapping MOFCOM months. Historical stock YoY is anchor-calibrated; extended months use official PBoC stock YoY.</li>
             <li><strong>Revisions do not rewrite past judgements:</strong> after an official revision, new snapshots reflect the latest definitions; old snapshots keep the original version for comparison.</li>
             <li><strong>Composites are not official data:</strong> factor scores, credit impulse, real rate, diffusion index and relative fiscal stance are computed from public data with explicit formulas — platform views, not statistical releases.</li>
             <li><strong>High-frequency data only validates:</strong> single-day moves in futures, FX and yields are not trends; they enter factors as monthly averages or 3-month changes.</li>
@@ -535,28 +540,30 @@ const statusLabelEn: Record<string, string> = { live: "Live", "cache-fallback": 
 
           <h2 id="mapping">6. Asset mapping, backtests and scorecard</h2>
           <p>
-            Twelve signals map to eleven assets, with forward returns computed under the same point-in-time, non-overlapping rules; each signal fixes its state rule, horizon and falsifier, and the current claim is written to the ledger monthly and settled on maturity.
+            Twelve signals map to eleven assets, with forward returns computed under point-in-time, multi-phase greedy non-overlapping rules. Each signal fixes its state rule, horizon and coded falsifier; claims are written only after confirmed month-end close and settled after the maturity month completes.
           </p>
           <h3>Assets and horizons</h3>
           <ul>
-            <li><strong>Assets:</strong> CSI 300, CSI 500, CSI 1000, ChiNext, SSE 50 and CSI Dividend (price indices, no dividends); 10Y CGB ETF and gold ETF (adjusted for distributions); rebar and copper continuous futures (no roll P&amp;L); USD/CNH (up means CNY depreciation).</li>
-            <li><strong>Horizons:</strong> 1, 3, 6 and 12 months, exiting at the last close of the horizon month; every signal × asset × horizon carries an unconditional same-sample baseline and a conditional distribution.</li>
+            <li><strong>Assets (total-return basis):</strong> equities use forward-adjusted broad/style ETF closes (dividends reinvested, tradable, net of fund fees and tracking error): CSI 300 ETF (510300), CSI 500 ETF (510500), CSI 1000 ETF (512100), ChiNext ETF (159915), SSE 50 ETF (510050) and dividend ETF (510880, tracking SSE Dividend as a dividend-style proxy); 10Y CGB ETF (511260) and gold ETF (518880) adjusted closes; rebar and copper continuous futures (no roll P&amp;L); and offshore CNY expressed as a <strong>CNY appreciation index</strong> (inverse USD/CNH, base=100, so CNY strengthening is positive return, aligned with CNY assets). The macro indicator csi300 remains the official price index (000300, excluding dividends). Prices come from Eastmoney daily klines (Tencent as backup).</li>
+            <li><strong>Horizons:</strong> only <strong>1 / 3 / 6 months</strong>. Since Jan 2018 there are only about nine non-overlapping 12M windows in total, which can never reach the minimum of 10 observations, so 12M is excluded from signal testing. Both the signal month and the exit month must be fully completed trading months.</li>
           </ul>
           <h3>Timing and sampling</h3>
           <ul>
             <li><strong>Publication lag:</strong> monthly macro signals are lagged one month before trading (month-end t uses only data through t−1); the daily high-frequency market signal is confirmed at month-end close with zero lag.</li>
-            <li><strong>Entry and exit:</strong> enter at the next trading day's close after the signal month-end and exit at the horizon month-end close; nothing before the signal close is used.</li>
-            <li><strong>Non-overlapping sampling:</strong> samples for a given horizon are drawn with a step equal to the horizon; conditional groups share the same sample months as the baseline.</li>
-            <li><strong>Statistics:</strong> sample count, mean, median, win rate, excess and Welch t-stat; fewer than 10 conditional samples yields no call.</li>
-            <li><strong>Event study:</strong> average cumulative return paths over [-5, +60] trading days around state switches for the cycle quadrant, credit impulse direction, financial conditions, policy stance and the property chain.</li>
+            <li><strong>Entry and exit:</strong> enter at the next trading day's close after the signal month-end and exit at the maturity month-end close H months later, on actual trading calendar dates.</li>
+            <li><strong>Greedy non-overlapping multi-phase sampling:</strong> for every starting phase o ∈ [0, H−1] we greedily pick the first candidate on/after the anchor and then only candidates at least H months after the previous pick (non-overlapping holding windows). Headline metrics come from the <strong>representative phase whose unconditional baseline sample count is the median across phases</strong>, keeping n, mean, median and t internally consistent; sample ranges (nMin–nMax) and direction consistency (posDiffShare) across all phases are also reported. Unlike fixed grids i%H=0, missing signal months are skipped over without leaving empty slots.</li>
+            <li><strong>Non-state complement Welch t and unified direction:</strong> Welch t and mean difference (diffMean) compare the state against the <strong>non-state complement</strong> (all non-this-state observations in the same representative phase — disjoint from the conditional group and non-overlapping within itself, so cond n + complement n = representative baseline n). Direction equals sign(diffMean) and always shares Welch t's sign; medians and excess medians vs the unconditional baseline are shown as robust references.</li>
+            <li><strong>Statistics and multiple testing:</strong> no directional call when representative-phase conditional n &lt; 10. Across 12 signals × 11 assets × multiple states, roughly 5% of cells pass |t|≥2 by pure chance, so a "Notable" badge is a screening hint only and should be read with cross-phase consistency.</li>
+            <li><strong>Event study:</strong> computed for all 12 signals on their primary asset pools plus core assets (csi300 / bond_10y_etf / gold_etf / copper) over [-5, +60] trading days, with at least 10 trading days between events of the same state. Outputs cross-sectional SE and daily valid counts, with a ±1 SE shaded band around the current (or first) state.</li>
           </ul>
           <h3>Signal contracts and ledger</h3>
           <p>
-            Each signal fixes its indicator, thresholds, lag, horizon, primary asset and <strong>falsifier</strong>; the current conditional return, baseline, win rate and t-stat are public on the scorecard.
-            Every sync records active claims in <code>data/claim-ledger.json</code> (entry date/price, resolve date, baseline median, falsifier) and settles them on maturity against realised returns and the baseline median — never rewritten afterwards.
+            Each signal fixes its indicator, thresholds, lag, horizon, primary asset and <strong>coded falsifier</strong>:
+            once a signal has at least <strong>4 settled claims</strong>, it is marked <code>breached</code> if its <strong>directional hit rate is below 50%</strong> AND its <strong>mean direction-adjusted excess relative to the entry-frozen complement mean is negative</strong>; exactly one of the two gives <code>warning</code>, neither gives <code>pass</code>, and fewer than 4 settled claims gives <code>accumulating</code>. The falsifier prose is generated from the same parameters, so text and code never diverge.
+            Claims are written to <code>data/claim-ledger.json</code> only after the last trading day of the signal month is confirmed at close (for sufficiently sampled, non-stale signals), with the entry price filled after the next trading close, the frozen complement-mean benchmark (<code>benchmarkMean</code>) and the falsifier text. Mid-month syncs only settle matured claims whose maturity month has fully completed. A claim hits when direction × (return − benchmarkMean) &gt; 0. Ledger entries are versioned and never rewritten.
           </p>
           <div class="callout red">
-            <strong>Backtest limits:</strong> no transaction costs, slippage, taxes or futures roll P&amp;L; indices exclude dividends; historical relationships can break; sample length is constrained by data availability; t-stats are indicative only. For personal research only, not investment advice.
+            <strong>Backtest limits:</strong> no transaction costs, slippage, taxes or futures roll P&amp;L; forward-adjusted ETFs reinvest dividends but carry fund fees and tracking error; historical relationships can break; sample length is constrained by data availability; t-stats across many phases and cells are indicative only. For personal research only, not investment advice.
           </div>
 
           <h2 id="extend">7. Extensibility</h2>

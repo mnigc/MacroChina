@@ -174,8 +174,8 @@ export default function RegimeLab() {
             <h1>{zh ? "周期定位" : "Cycle Position"}</h1>
             <p className="lead">
               {zh
-                ? "把 40 个指标压缩成五个可比较的 Z 分数：增长、价格、信用、外部与政策流动性。以增长为横轴、价格为纵轴，当前落在哪个象限、从哪里来、历史如何分布，一屏看清。"
-                : "Forty indicators compressed into five comparable Z-scores: growth, prices, credit, external and policy liquidity. Growth on the x-axis and prices on the y-axis show which quadrant we are in, how we got here and how history is distributed."}
+                ? "把核心增长、价格、信用、外部与流动性指标压缩成五个可比较的 Z 分数：增长、价格、信用、外部与政策流动性。以增长为横轴、价格为纵轴，当前落在哪个象限、从哪里来、历史如何分布，一屏看清。"
+                : "Core growth, price, credit, external and liquidity indicators compressed into five comparable Z-scores: growth, prices, credit, external and policy liquidity. Growth on the x-axis and prices on the y-axis show which quadrant we are in, how we got here and how history is distributed."}
             </p>
           </div>
           <div className="page-hero-stats">
@@ -232,8 +232,8 @@ export default function RegimeLab() {
           </div>
           <p className="muted" style={{ fontSize: 11.5, marginTop: 14, lineHeight: 1.7 }}>
             {zh
-              ? "模型是“描述当前状态”的仪表盘，不是预测器；象限切换需要连续性与分项共振确认，单月读数可能反复。"
-              : "The model is a dashboard describing the current state, not a forecaster; quadrant changes need persistence and confirmation across components, and single-month readings can whipsaw."}
+              ? `规则口径：两轴滚动 Z 窗口含当期、仅用截至当月已发布数据（无前视）。象限以零线为轴，±${data.regime.quadrantBand ?? 0.2}σ 为滞回缓冲带：任一轴反向突破缓冲带才确认切换，带内维持上一象限${cur.quadrantRaw && cur.quadrantRaw !== cur.quadrant ? "（本月处于缓冲带内）" : ""}。当前 CPI Z ${fmtNumber(cur.cpiZ, 2, true)} / PPI Z ${fmtNumber(cur.ppiZ, 2, true)}，若处滞胀象限可据此判断价格主要由上游 PPI 还是终端 CPI 驱动。模型描述状态而非预测收益。`
+              : `Rolling Z windows include t using only data published by month t (no look-ahead). A ±${data.regime.quadrantBand ?? 0.2}σ hysteresis band around zero keeps the prior confirmed quadrant unless an axis reverses beyond the band${cur.quadrantRaw && cur.quadrantRaw !== cur.quadrant ? " (currently inside the band)" : ""}. Current CPI Z ${fmtNumber(cur.cpiZ, 2, true)} vs PPI Z ${fmtNumber(cur.ppiZ, 2, true)} helps tell upstream PPI cost pressure apart from CPI inflation in a stagflation quadrant. Descriptive state model, not a return forecast.`}
           </p>
         </article>
 
