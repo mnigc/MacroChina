@@ -1,8 +1,8 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import Dashboard from "../react/Dashboard";
+import ResearchHome from "../react/ResearchHome";
 ---
 
-<Layout title="总览" titleEn="Overview" active="home">
-  <Dashboard client:only="react" />
+<Layout title="总览" titleEn="Overview">
+  <ResearchHome client:only="react" />
 </Layout>

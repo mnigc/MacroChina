@@ -107,6 +107,13 @@ export function validateDataset(dataset, registryMap) {
     cgb_10y: [0.5, 6],
     usdcnh: [5, 10],
     real_rate_10y: [-10, 10],
+    csi300: [500, 20000],
+    fci: [-6, 6],
+    property_chain: [-6, 6],
+    policy_gap: [-3, 3],
+    profit_cycle: [-6, 6],
+    highfreq_activity: [-6, 6],
+    m2_gdp_gap: [-30, 40],
   };
   const byId = new Map(indicators.map((i) => [i.id, i]));
   for (const [id, [lo, hi]] of Object.entries(BOUNDS)) {

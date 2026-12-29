@@ -1,6 +1,7 @@
 export type Tier = "featured" | "special" | "synthetic";
 export type Frequency = "monthly" | "quarterly" | "daily";
 export type ChangeUnit = "pp" | "pts" | "pct" | "abs";
+export type RoleKey = "state" | "driver" | "validation" | "signal";
 
 export interface IndicatorSource {
   name: string;
@@ -20,6 +21,10 @@ export interface Indicator {
   methodologyEn?: string;
   tier: Tier;
   category: string;
+  domain?: string;
+  role?: string;
+  roleLabel?: string;
+  roleLabelEn?: string;
   frequency: Frequency;
   unit: string;
   changeUnit: ChangeUnit;
@@ -202,6 +207,8 @@ export interface DatasetMeta {
   pbcAnchor: PbcAnchor | null;
   sfAnchor: SfAnchor | null;
   homeKpis: { id: string; anchor?: boolean }[];
+  domains?: DomainDef[];
+  research?: ResearchSummary;
   sourceStatus: SourceStatus[];
   validation: ValidationResult;
   notes: string[];
@@ -229,5 +236,202 @@ export interface Manifest {
   sfAnchor: SfAnchor | null;
   validation: ValidationResult;
   staleIndicators: { id: string; name: string; nameEn?: string; latestDate: string; reason: string }[];
-  files: { dataset: string; snapshot: string };
+  research?: ResearchSummary;
+  files: { dataset: string; snapshot: string; research?: string; assets?: string; ledger?: string };
+}
+
+// ───────────────────────── 研究域 / 资产映射 / 信号记分卡 ─────────────────────────
+
+export interface DomainDef {
+  id: string;
+  name: string;
+  nameEn: string;
+  short: string;
+  color: string;
+  tagline: string;
+  description: string;
+  questions: string[];
+  primary: string[];
+  signals: string[];
+}
+
+export interface ResearchSummary {
+  generatedAt: string;
+  methodVersion: string;
+  signalCount: number;
+  assetCount: number;
+  horizons: number[];
+  minSamples: number;
+  activeClaims: number;
+  resolvedClaims: number;
+}
+
+export interface SignalStateDef {
+  id: string;
+  label: string;
+  labelEn?: string;
+  tone: string;
+}
+
+export interface Metrics {
+  n: number;
+  mean: number;
+  median: number;
+  winRate: number;
+  sd: number | null;
+  min: number;
+  max: number;
+}
+
+export interface ConditionMetrics extends Metrics {
+  baseline?: Metrics;
+  excessMean?: number;
+  excessMedian?: number;
+  t?: number | null;
+  enough?: boolean;
+}
+
+export interface HorizonCell {
+  baseline: Metrics | null;
+  states: Record<string, ConditionMetrics>;
+}
+
+export interface SignalCurrent {
+  state: string;
+  stateLabel: string;
+  stateLabelEn: string;
+  tone: string;
+  value: number;
+  dataMonth: string;
+  asOfMonth: string;
+  signalDate: string;
+}
+
+export interface ClaimEvidence {
+  n: number;
+  median: number;
+  mean: number;
+  winRate: number;
+  excessMedian: number;
+  excessMean: number;
+  t: number | null;
+  baselineMedian: number | null;
+  baselineMean: number | null;
+  baselineWinRate: number | null;
+}
+
+export interface SignalClaim {
+  asOfDate: string | null;
+  asOfMonth: string | null;
+  dataMonth: string | null;
+  assetId: string;
+  assetName: string;
+  assetNameEn: string;
+  horizonMonths: number;
+  direction: number;
+  status: "active" | "insufficient";
+  text: string;
+  evidence: ClaimEvidence | null;
+  baseline: Metrics | null;
+  falsifier: string;
+}
+
+export interface EventStudy {
+  n: number;
+  window: number[];
+  avg: (number | null)[];
+}
+
+export interface Signal {
+  id: string;
+  name: string;
+  nameEn: string;
+  domain: string;
+  indicator: string;
+  kind: string;
+  lagMonths: number;
+  description: string;
+  states: SignalStateDef[];
+  rule: Record<string, unknown>;
+  primaryAssets: string[];
+  claimHorizon: number;
+  falsifier: string;
+  current: SignalCurrent | null;
+  claim: SignalClaim;
+  backtests: Record<string, Record<string, HorizonCell>>;
+  events: Record<string, Record<string, EventStudy>> | null;
+}
+
+export interface AssetStats {
+  startDate: string;
+  endDate: string;
+  annualReturn: number | null;
+  annualVol: number | null;
+  maxDrawdown: number | null;
+  totalReturn: number | null;
+}
+
+export interface LedgerEntry {
+  id: string;
+  signalId: string;
+  signalName: string;
+  signalNameEn: string;
+  asOfMonth: string;
+  asOfDate: string;
+  dataMonth: string;
+  state: string;
+  stateLabel: string;
+  assetId: string;
+  assetName: string;
+  horizonMonths: number;
+  direction: number;
+  benchmarkMedian: number;
+  entryDate: string | null;
+  entryPrice: number | null;
+  resolveDate: string | null;
+  resolvePrice: number | null;
+  returnPct: number | null;
+  hit: boolean | null;
+  resolved: boolean;
+  resolvedAt: string | null;
+  createdAt: string;
+  falsifier: string;
+}
+
+export interface ResearchMeta {
+  generatedAt: string;
+  asOfDate: string;
+  asOfMonth: string;
+  methodVersion: string;
+  horizons: number[];
+  eventWindow: number[];
+  minSamples: number;
+  assets: { id: string; name: string; nameEn: string; kind: string; note: string }[];
+  domains: DomainDef[];
+  notes: string[];
+  signalCount: number;
+}
+
+export interface Research {
+  meta: ResearchMeta;
+  assetStats: Record<string, AssetStats>;
+  signals: Signal[];
+  ledger: LedgerEntry[];
+}
+
+export interface AssetInfo {
+  id: string;
+  symbol?: string;
+  name: string;
+  nameEn: string;
+  kind: string;
+  note: string;
+  stats: AssetStats;
+  monthly: [string, number][];
+}
+
+export interface AssetsFile {
+  generatedAt: string;
+  asOfDate: string;
+  assets: AssetInfo[];
 }

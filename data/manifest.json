@@ -1,14 +1,14 @@
 {
   "name": "MacroChina",
-  "version": "0.1.0",
-  "generatedAt": "2026-12-29T08:58:21.185Z",
+  "version": "0.2.0",
+  "generatedAt": "2026-12-29T10:25:09.136Z",
   "asOfDate": "2026-12-29",
   "asOfMonth": "2026-11",
-  "indicatorCount": 40,
+  "indicatorCount": 50,
   "tierCounts": {
     "featured": 19,
-    "special": 8,
-    "synthetic": 13
+    "special": 9,
+    "synthetic": 22
   },
   "sources": [
     {
@@ -81,6 +81,21 @@
       "nameEn": "PBoC · Financial Statistics Report",
       "publisherEn": "People's Bank of China",
       "noteEn": "Official TSF stock and YoY, M2, parsed from the PBoC website as the stock anchor."
+    },
+    {
+      "id": "market-assets",
+      "name": "腾讯证券行情（指数 / ETF）",
+      "publisher": "中证指数公司 / 深交所 / 上交所",
+      "url": "https://gu.qq.com/",
+      "note": "A 股宽基与风格指数、十年国债 ETF、黄金 ETF 日线收盘价；指数为价格指数，ETF 为前复权价（含分红再投资），用于信号回测的资产映射。",
+      "latestDate": "2026-12-29",
+      "status": "live",
+      "cachedAt": null,
+      "error": null,
+      "partialErrors": [],
+      "nameEn": "Tencent Securities · Indices and ETFs",
+      "publisherEn": "CSI / SSE / SZSE",
+      "noteEn": "A-share style indices, the 10Y CGB ETF and the gold ETF daily closes, used as asset-mapping backtest vehicles."
     }
   ],
   "pbcAnchor": {
@@ -106,23 +121,24 @@
     "ok": true,
     "errors": [],
     "warnings": [
-      "sf_increment（社会融资规模增量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
+      "sf_increment（社会融资规模增量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月",
+      "credit_momentum（信用脉冲 3 个月动量）：最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
     ],
     "checks": [
       {
         "name": "指标数量与注册表一致",
         "ok": true,
-        "detail": "数据 40 个 / 注册表 40 个"
+        "detail": "数据 50 个 / 注册表 50 个"
       },
       {
         "name": "三层指标均有覆盖",
         "ok": true,
-        "detail": "特色 19 / 特别 8 / 特殊 13"
+        "detail": "特色 19 / 特别 9 / 特殊 22"
       },
       {
         "name": "周期评分历史充足",
         "ok": true,
-        "detail": "43 个月"
+        "detail": "75 个月"
       },
       {
         "name": "评分最新月与数据月一致",
@@ -148,10 +164,27 @@
       "nameEn": "Total Social Financing (flow)",
       "latestDate": "2026-04-01",
       "reason": "最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
+    },
+    {
+      "id": "credit_momentum",
+      "name": "信用脉冲 3 个月动量",
+      "nameEn": "Credit Impulse 3M Momentum",
+      "latestDate": "2026-04-01",
+      "reason": "最新数据止于 2026-04，较官方数据月 2026-11 滞后 7 个月"
     }
   ],
+  "research": {
+    "signalCount": 12,
+    "assetCount": 11,
+    "activeClaims": 8,
+    "resolvedClaims": 1,
+    "ledgerEntries": 8
+  },
   "files": {
     "dataset": "macro-china.json",
-    "snapshot": "snapshots/macro-china-2026-12-29.json"
+    "snapshot": "snapshots/macro-china-2026-12-29.json",
+    "research": "research.json",
+    "assets": "assets.json",
+    "ledger": "claim-ledger.json"
   }
 }

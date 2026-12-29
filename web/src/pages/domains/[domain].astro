@@ -1,0 +1,28 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import DomainPage from "../../react/DomainPage";
+import { readDatasetSync } from "../../lib/server-data";
+
+export function getStaticPaths() {
+  const dataset = readDatasetSync();
+  const domains = dataset?.meta?.domains ?? [];
+  return domains.map((d) => ({
+    params: { domain: d.id },
+    props: { id: d.id, name: d.name, nameEn: d.nameEn, description: d.description, tagline: d.tagline },
+  }));
+}
+
+interface Props {
+  id: string;
+  name: string;
+  nameEn: string;
+  description: string;
+  tagline: string;
+}
+
+const { id, name, nameEn, description, tagline } = Astro.props;
+---
+
+<Layout title={name} titleEn={nameEn} description={description} descriptionEn={tagline} active="domains">
+  <DomainPage client:only="react" domainId={id} />
+</Layout>

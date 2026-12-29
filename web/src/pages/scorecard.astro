@@ -1,0 +1,8 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Scorecard from "../react/Scorecard";
+---
+
+<Layout title="信号记分卡" titleEn="Signal Scorecard" active="scorecard">
+  <Scorecard client:only="react" />
+</Layout>

@@ -1,0 +1,8 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import DomainIndex from "../../react/DomainIndex";
+---
+
+<Layout title="研究域" titleEn="Research Domains" active="domains">
+  <DomainIndex client:only="react" />
+</Layout>

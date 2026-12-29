@@ -57,6 +57,25 @@ export function publishedQuarterMonth(mk) {
   return quarterEndMonthOf(monthKey(addMonths(mk, -1)));
 }
 
+/** 解 3×3 线性方程组（高斯消元）；奇异时返回 null。 */
+function solve3(A, b) {
+  const m = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < 3; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < 3; r++) if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+    if (Math.abs(m[pivot][col]) < 1e-12) return null;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const div = m[col][col];
+    for (let c = col; c < 4; c++) m[col][c] /= div;
+    for (let r = 0; r < 3; r++) {
+      if (r === col) continue;
+      const f = m[r][col];
+      for (let c = col; c < 4; c++) m[r][c] -= f * m[col][c];
+    }
+  }
+  return [m[0][3], m[1][3], m[2][3]];
+}
+
 /**
  * 构建全部基础/派生指标序列（不含五因子得分）。
  * @param {{macro: Record<string, any[]>, market: any, social: any[], housePrices: any[], pbcAnchor: any}} raw
@@ -361,6 +380,295 @@ export function buildSeries(raw) {
   s.house_price_diffusion = normalizeSeries(diffusion);
   s.house_price_yoy_avg = normalizeSeries(yoyAvg);
 
+  // ── 研究域自研指标（第二代） ─────────────────────────────────────
+  const assetSeries = market?.assets ?? {};
+  s.csi300 = normalizeSeries(assetSeries.csi300 ?? []);
+
+  const zArray = (values, { window = 60, minSamples = 24, clip = 2.5, invert = false } = {}) => {
+    const out = [];
+    const hist = [];
+    for (const v of values) {
+      if (v === null || v === undefined || !Number.isFinite(v)) {
+        out.push(null);
+        continue;
+      }
+      hist.push(v);
+      const sample = hist.slice(-window);
+      if (sample.length < minSamples) {
+        out.push(null);
+        continue;
+      }
+      const m = mean(sample);
+      const sd = Math.sqrt(sample.reduce((a, b) => a + (b - m) ** 2, 0) / (sample.length - 1));
+      if (!sd) {
+        out.push(null);
+        continue;
+      }
+      const z = (v - m) / sd;
+      out.push(Math.max(-clip, Math.min(clip, invert ? -z : z)));
+    }
+    return out;
+  };
+  const combineZ = (parts) => {
+    let sum = 0;
+    let wsum = 0;
+    for (const [z, w] of parts) {
+      if (z !== null && z !== undefined && Number.isFinite(z)) {
+        sum += z * w;
+        wsum += w;
+      }
+    }
+    return wsum > 0 ? sum / wsum : null;
+  };
+  const pctChange = (now, prev) => (now && prev && prev > 0 ? (now / prev - 1) * 100 : null);
+  const valueAt = (map, mk) => (map.has(mk) ? map.get(mk) : null);
+
+  // 1) 中国金融条件指数（FCI）：0 为历史均值，正 = 宽松
+  {
+    const realMap = monthEnd(s.real_rate_10y);
+    const creditMap = monthEnd(s.credit_impulse);
+    const termMap = monthEnd(s.term_spread);
+    const fxMap = monthEnd(s.usdcnh);
+    const eqMap = monthEnd(assetSeries.csi300 ?? []);
+    const keys = [...new Set([...realMap.keys(), ...creditMap.keys()])].filter((k) => k >= "2018-01").sort();
+    if (keys.length) {
+      const zReal = zArray(keys.map((mk) => valueAt(realMap, mk)), { invert: true });
+      const zCredit = zArray(keys.map((mk) => valueAt(creditMap, mk)));
+      const zTerm = zArray(keys.map((mk) => valueAt(termMap, mk)));
+      const zFx = zArray(keys.map((mk) => pctChange(valueAt(fxMap, mk), valueAt(fxMap, addMonths(mk, -3)))), { invert: true });
+      const zEq = zArray(keys.map((mk) => pctChange(valueAt(eqMap, mk), valueAt(eqMap, addMonths(mk, -3)))));
+      const out = [];
+      for (let i = 0; i < keys.length; i++) {
+        const v = combineZ([
+          [zReal[i], 0.3],
+          [zCredit[i], 0.25],
+          [zFx[i], 0.15],
+          [zEq[i], 0.2],
+          [zTerm[i], 0.1],
+        ]);
+        if (v !== null) out.push([`${keys[i]}-01`, round(v, 2)]);
+      }
+      if (out.length) s.fci = normalizeSeries(out);
+    }
+  }
+
+  // 2) 地产链景气指数
+  {
+    const diffMap = monthEnd(s.house_price_diffusion);
+    const yoyMap = monthEnd(s.house_price_yoy_avg);
+    const rebarMap = monthEnd(s.rebar_futures);
+    const ironMap = monthEnd(s.iron_ore_futures);
+    const keys = [...diffMap.keys()].sort();
+    if (keys.length) {
+      const zDiff = zArray(keys.map((mk) => valueAt(diffMap, mk)));
+      const zYoy = zArray(keys.map((mk) => valueAt(yoyMap, mk)));
+      const zRebar = zArray(keys.map((mk) => pctChange(valueAt(rebarMap, mk), valueAt(rebarMap, addMonths(mk, -12)))));
+      const zIron = zArray(keys.map((mk) => pctChange(valueAt(ironMap, mk), valueAt(ironMap, addMonths(mk, -12)))));
+      const out = [];
+      for (let i = 0; i < keys.length; i++) {
+        const v = combineZ([
+          [zDiff[i], 0.3],
+          [zYoy[i], 0.3],
+          [zRebar[i], 0.2],
+          [zIron[i], 0.2],
+        ]);
+        if (v !== null) out.push([`${keys[i]}-01`, round(v, 2)]);
+      }
+      if (out.length) s.property_chain = normalizeSeries(out);
+    }
+  }
+
+  // 3) 政策立场偏离：10Y 收益率对增长/价格代理的滚动 OLS 残差
+  {
+    const y10Map = monthEnd(s.cgb_10y);
+    const months = [...y10Map.keys()].filter((mk) => mk >= "2018-01").sort();
+    if (months.length) {
+      const pmiMap = monthEnd(s.pmi_mfg);
+      const vaMap = monthEnd(s.indus_va_yoy);
+      const retailMap = monthEnd(s.retail_yoy);
+      const expMap = monthEnd(s.exports_yoy);
+      const cpiMap = monthEnd(s.cpi_yoy);
+      const ppiMap = monthEnd(s.ppi_yoy);
+      const zPmi = zArray(months.map((mk) => valueAt(pmiMap, mk)));
+      const zVa = zArray(months.map((mk) => valueAt(vaMap, mk)));
+      const zRetail = zArray(months.map((mk) => valueAt(retailMap, mk)));
+      const zExp = zArray(months.map((mk) => valueAt(expMap, mk)));
+      const zCpi = zArray(months.map((mk) => valueAt(cpiMap, mk)));
+      const zPpi = zArray(months.map((mk) => valueAt(ppiMap, mk)));
+      const growth = months.map((_, i) =>
+        combineZ([
+          [zPmi[i], 0.25],
+          [zVa[i], 0.25],
+          [zRetail[i], 0.25],
+          [zExp[i], 0.25],
+        ]),
+      );
+      const price = months.map((_, i) =>
+        combineZ([
+          [zCpi[i], 0.5],
+          [zPpi[i], 0.5],
+        ]),
+      );
+      const y = months.map((mk) => valueAt(y10Map, mk));
+      const out = [];
+      for (let i = 0; i < months.length; i++) {
+        if (y[i] === null || growth[i] === null || price[i] === null) continue;
+        const rows = [];
+        for (let j = Math.max(0, i - 59); j <= i; j++) {
+          if (y[j] !== null && growth[j] !== null && price[j] !== null) rows.push([1, growth[j], price[j], y[j]]);
+        }
+        if (rows.length < 36) continue;
+        const XtX = [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+        ];
+        const XtY = [0, 0, 0];
+        for (const [c0, c1, c2, yy] of rows) {
+          const x = [c0, c1, c2];
+          for (let a = 0; a < 3; a++) {
+            XtY[a] += x[a] * yy;
+            for (let b = 0; b < 3; b++) XtX[a][b] += x[a] * x[b];
+          }
+        }
+        const beta = solve3(XtX, XtY);
+        if (!beta) continue;
+        const fitted = beta[0] + beta[1] * growth[i] + beta[2] * price[i];
+        out.push([`${months[i]}-01`, round(y[i] - fitted, 3)]);
+      }
+      if (out.length) s.policy_gap = normalizeSeries(out);
+    }
+  }
+
+  // 4) 盈利周期代理：PPI、PMI−50、实际利率（反向）
+  {
+    const months = [...monthEnd(s.ppi_yoy).keys()].filter((mk) => mk >= "2018-01").sort();
+    if (months.length) {
+      const ppiMap = monthEnd(s.ppi_yoy);
+      const pmiMap = monthEnd(s.pmi_mfg);
+      const realMap = monthEnd(s.real_rate_10y);
+      const zPpi = zArray(months.map((mk) => valueAt(ppiMap, mk)));
+      const zPmi = zArray(months.map((mk) => (valueAt(pmiMap, mk) === null ? null : valueAt(pmiMap, mk) - 50)));
+      const zReal = zArray(months.map((mk) => valueAt(realMap, mk)), { invert: true });
+      const out = [];
+      for (let i = 0; i < months.length; i++) {
+        const v = combineZ([
+          [zPpi[i], 0.4],
+          [zPmi[i], 0.35],
+          [zReal[i], 0.25],
+        ]);
+        if (v !== null) out.push([`${months[i]}-01`, round(v, 2)]);
+      }
+      if (out.length) s.profit_cycle = normalizeSeries(out);
+    }
+  }
+
+  // 5) 出口量增速代理 = 出口金额同比 − PPI 同比
+  {
+    const expMap = monthEnd(s.exports_yoy);
+    const ppiMap = monthEnd(s.ppi_yoy);
+    const out = [];
+    for (const [mk, ex] of [...expMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const ppi = ppiMap.get(mk);
+      if (ex !== null && ppi !== undefined && ppi !== null) out.push([`${mk}-01`, round(ex - ppi, 2)]);
+    }
+    if (out.length) s.export_volume_proxy = normalizeSeries(out);
+  }
+
+  // 6) 高频市场景气指数：各分项 20 日涨跌幅的滚动 250 日 Z 加权
+  {
+    const comps = [
+      ["copper", market?.klines?.copper_futures, 0.3, false],
+      ["rebar", market?.klines?.rebar_futures, 0.2, false],
+      ["iron", market?.klines?.iron_ore_futures, 0.15, false],
+      ["csi300", assetSeries.csi300, 0.2, false],
+      ["usdcnh", market?.klines?.usdcnh, 0.15, true],
+    ];
+    const zMaps = comps
+      .map(([, arr, w, invert]) => {
+        if (!arr || arr.length < 30) return null;
+        const closes = arr.map(([, v]) => v);
+        const hist = [];
+        const map = new Map();
+        for (let i = 20; i < arr.length; i++) {
+          const prev = closes[i - 20];
+          if (!prev || prev <= 0) continue;
+          const ch = (closes[i] / prev - 1) * 100;
+          if (!Number.isFinite(ch)) continue;
+          hist.push(ch);
+          const sample = hist.slice(-250);
+          if (sample.length < 120) continue;
+          const m = mean(sample);
+          const sd = Math.sqrt(sample.reduce((a, b) => a + (b - m) ** 2, 0) / (sample.length - 1));
+          if (!sd) continue;
+          let z = Math.max(-2.5, Math.min(2.5, (ch - m) / sd));
+          if (invert) z = -z;
+          map.set(arr[i][0], z);
+        }
+        return { map, w };
+      })
+      .filter(Boolean);
+    const dateSet = new Set();
+    for (const item of zMaps) for (const d of item.map.keys()) dateSet.add(d);
+    const out = [];
+    for (const d of [...dateSet].sort()) {
+      let sum = 0;
+      let ws = 0;
+      for (const item of zMaps) {
+        if (item.map.has(d)) {
+          sum += item.map.get(d) * item.w;
+          ws += item.w;
+        }
+      }
+      if (ws >= 0.5) out.push([d, round(sum / ws, 2)]);
+    }
+    if (out.length) s.highfreq_activity = normalizeSeries(out);
+  }
+
+  // 7) 信用脉冲 3 个月动量
+  {
+    const map = monthEnd(s.credit_impulse);
+    const out = [];
+    for (const [mk, v] of [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const prev = map.get(addMonths(mk, -3));
+      if (v !== null && prev !== undefined && prev !== null) out.push([`${mk}-01`, round(v - prev, 2)]);
+    }
+    if (out.length) s.credit_momentum = normalizeSeries(out);
+  }
+
+  // 8) 财政力度 6 个月动量
+  {
+    const map = monthEnd(s.fiscal_relative_strength);
+    const out = [];
+    for (const [mk, v] of [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const prev = map.get(addMonths(mk, -6));
+      if (v !== null && prev !== undefined && prev !== null) out.push([`${mk}-01`, round(v - prev, 2)]);
+    }
+    if (out.length) s.fiscal_momentum = normalizeSeries(out);
+  }
+
+  // 9) M2 − 名义 GDP 剪刀差（名义 GDP 按发布时点前推）
+  {
+    const m2Map = monthEnd(s.m2_yoy);
+    const nominalMapQ = new Map(s.gdp_nominal_yoy.map(([d, v]) => [monthKey(d), v]));
+    const quarters = s.gdp_nominal_yoy.map(([d]) => monthKey(d)).sort();
+    const nominalAsOfQ = (mk) => {
+      let val = null;
+      for (const q of quarters) {
+        if (q <= mk) val = nominalMapQ.get(q);
+        else break;
+      }
+      return val;
+    };
+    const out = [];
+    for (const [mk, m2] of [...m2Map.entries()].filter(([k]) => k >= "2018-01").sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const nom = nominalAsOfQ(publishedQuarterMonth(mk));
+      if (m2 !== null && nom !== null) out.push([`${mk}-01`, round(m2 - nom, 2)]);
+    }
+    if (out.length) s.m2_gdp_gap = normalizeSeries(out);
+  }
+
+  internals.assetSeries = assetSeries;
   internals.pbcAnchor = pbcAnchor ?? null;
   internals.derived = {
     cpiMom: s.cpi_yoy.map(([d]) => [d, internals.cpiMom(monthKey(d))]).filter(([, v]) => v !== null),

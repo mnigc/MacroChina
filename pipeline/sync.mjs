@@ -17,7 +17,7 @@ import {
   TIERS,
 } from "./registry.mjs";
 import { fetchHousePrices, fetchMacroBundle, EASTMONEY_SOURCE } from "./sources/eastmoney.mjs";
-import { fetchMarketBundle, MARKET_SOURCE } from "./sources/market.mjs";
+import { fetchAssetBundle, fetchMarketBundle, MARKET_SOURCE, ASSET_SOURCE } from "./sources/market.mjs";
 import { fetchSocialFinancing, MOFCOM_SOURCE } from "./sources/mofcom.mjs";
 import { fetchPbcAnchor, PBC_SOURCE } from "./sources/pbc.mjs";
 import { buildSeries } from "./transforms/series.mjs";
@@ -25,6 +25,8 @@ import { buildScores } from "./transforms/scores.mjs";
 import { enrichIndicators } from "./transforms/enrich.mjs";
 import { buildNarratives } from "./transforms/narratives.mjs";
 import { buildNarrativesEn } from "./transforms/narratives.en.mjs";
+import { buildResearch } from "./transforms/research.mjs";
+import { DOMAINS, INDICATOR_DOMAIN, ROLE_LABEL } from "./research-config.mjs";
 import { CATEGORY_EN, NOTES_EN, QUADRANT_EN, SOURCE_STATUS_EN, TIER_EN } from "./labels.en.mjs";
 
 const quiet = process.argv.includes("--quiet");
@@ -54,12 +56,18 @@ async function main() {
   log(`[MacroChina] 开始同步 ${formatBeijingDate(startedAt)}（北京时间）`);
 
   // 1. 数据源并行抓取；单个来源失败不直接终止（有缓存则降级，无缓存则显式告警）。
-  const [macroRes, houseRes, marketRes, socialRes, pbcRes] = await Promise.all([
+  const [macroRes, houseRes, marketRes, socialRes, pbcRes, assetRes] = await Promise.all([
     fetchMacroBundle(),
     fetchHousePrices(),
     fetchMarketBundle(),
     fetchSocialFinancing(),
     fetchPbcAnchor().catch((error) => ({
+      data: null,
+      fromCache: false,
+      cachedAt: null,
+      error: String(error?.message ?? error),
+    })),
+    fetchAssetBundle().catch((error) => ({
       data: null,
       fromCache: false,
       cachedAt: null,
@@ -73,6 +81,7 @@ async function main() {
     ["高频行情", marketRes],
     ["商务部社融增量", socialRes],
     ["人民银行报告锚点", pbcRes],
+    ["资产价格行情", assetRes],
   ]) {
     if (res.fromCache) log(`  ! ${name} 使用缓存降级：${res.error}`);
     else if (res.error) log(`  ! ${name} 失败：${res.error}`);
@@ -81,11 +90,14 @@ async function main() {
   if (marketRes.data?.errors?.length) {
     log(`  ! 高频行情部分失败：${marketRes.data.errors.join("；")}`);
   }
+  if (assetRes.data?.errors?.length) {
+    log(`  ! 资产行情部分失败：${assetRes.data.errors.join("；")}`);
+  }
 
   // 2. 构造序列
   const { series, internals } = buildSeries({
     macro: macroRes.data,
-    market: marketRes.data,
+    market: { ...(marketRes.data ?? {}), assets: assetRes.data?.series ?? {} },
     social: socialRes.data,
     housePrices: houseRes.data,
     pbcAnchor: pbcRes.data,
@@ -102,6 +114,15 @@ async function main() {
     asOfDate: marketRes.data?.cutoff ?? todayShanghai(),
   });
 
+  // 研究域归属：每个指标绑定一个研究域与角色，替代“特色/特别/特殊”分组作为主浏览维度
+  for (const ind of indicators) {
+    const [domain, role] = INDICATOR_DOMAIN[ind.id] ?? ["growth-cycle", "state"];
+    ind.domain = domain;
+    ind.role = role;
+    ind.roleLabel = ROLE_LABEL[role]?.zh ?? role;
+    ind.roleLabelEn = ROLE_LABEL[role]?.en ?? role;
+  }
+
   const asOfDate = indicators.reduce((acc, i) => (i.latestDate > acc ? i.latestDate : acc), "0000-00-00");
   const asOfMonth = regime.asOfMonth;
   const map = Object.fromEntries(indicators.map((i) => [i.id, i]));
@@ -115,6 +136,21 @@ async function main() {
   };
   const narratives = buildNarratives(map, narrativeCtx);
   const narrativesEn = buildNarrativesEn(map, narrativeCtx);
+
+  // 5b. 资产映射与回测（读取既有 claim 台账，追加当月判断并结算到期条目）
+  let priorLedger = [];
+  try {
+    priorLedger = JSON.parse(await fs.readFile(path.join(DATA_DIR, "claim-ledger.json"), "utf8"));
+  } catch {
+    priorLedger = [];
+  }
+  const { research, assets, ledger } = buildResearch({
+    series: allSeries,
+    internals,
+    regime,
+    asOfDate,
+    ledger: priorLedger,
+  });
 
   // 6. 数据源状态
   const sourceStatus = [
@@ -168,6 +204,13 @@ async function main() {
       latestDate: pbcRes.data?.date ?? null,
       ...sourceState(pbcRes),
     },
+    {
+      id: "market-assets",
+      ...ASSET_SOURCE,
+      latestDate: latestOf(indicators, ["csi300"]),
+      ...sourceState(assetRes),
+      partialErrors: assetRes.data?.errors ?? [],
+    },
   ].map((s) => ({ ...s, ...(SOURCE_STATUS_EN[s.id] ?? {}) }));
 
   const tierCounts = { featured: 0, special: 0, synthetic: 0 };
@@ -176,7 +219,7 @@ async function main() {
   const meta = {
     name: "MacroChina",
     title: "MacroChina 中国宏观经济研判平台",
-    version: "0.1.0",
+    version: "0.2.0",
     generatedAt: nowIso(),
     startedAt,
     asOfDate,
@@ -192,6 +235,17 @@ async function main() {
     sfAnchor: internals.sfAnchor ?? null,
     homeKpis: HOME_KPIS,
     sourceStatus,
+    domains: DOMAINS,
+    research: {
+      generatedAt: research.meta.generatedAt,
+      methodVersion: research.meta.methodVersion,
+      signalCount: research.meta.signalCount,
+      assetCount: research.meta.assets.length,
+      horizons: research.meta.horizons,
+      minSamples: research.meta.minSamples,
+      activeClaims: research.signals.filter((s) => s.claim.status === "active").length,
+      resolvedClaims: ledger.filter((e) => e.resolved).length,
+    },
     notes: [
       "数据来自公开渠道，按原始发布口径整理；官方修订后以最新发布为准。",
       "月度评分截至最新完整官方数据月；高频行情更新至最近交易日。",
@@ -243,9 +297,19 @@ async function main() {
     sfAnchor: meta.sfAnchor,
     validation: meta.validation,
     staleIndicators: indicators.filter((i) => i.stale).map((i) => ({ id: i.id, name: i.name, nameEn: i.nameEn, latestDate: i.latestDate, reason: i.staleReason })),
+    research: {
+      signalCount: research.meta.signalCount,
+      assetCount: research.meta.assets.length,
+      activeClaims: research.signals.filter((s) => s.claim.status === "active").length,
+      resolvedClaims: ledger.filter((e) => e.resolved).length,
+      ledgerEntries: ledger.length,
+    },
     files: {
       dataset: "macro-china.json",
       snapshot: `snapshots/macro-china-${asOfDate}.json`,
+      research: "research.json",
+      assets: "assets.json",
+      ledger: "claim-ledger.json",
     },
   };
 
@@ -253,9 +317,13 @@ async function main() {
     fs.writeFile(path.join(DATA_DIR, "macro-china.json"), datasetJson, "utf8"),
     fs.writeFile(path.join(DATA_DIR, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8"),
     fs.writeFile(path.join(snapshotDir, `macro-china-${asOfDate}.json`), datasetJson, "utf8"),
+    fs.writeFile(path.join(DATA_DIR, "research.json"), JSON.stringify(research), "utf8"),
+    fs.writeFile(path.join(DATA_DIR, "assets.json"), JSON.stringify(assets), "utf8"),
+    fs.writeFile(path.join(DATA_DIR, "claim-ledger.json"), JSON.stringify(ledger, null, 2), "utf8"),
   ]);
 
   log(`[MacroChina] 同步完成：${indicators.length} 个指标（特色 ${tierCounts.featured} / 特别 ${tierCounts.special} / 特殊 ${tierCounts.synthetic}）`);
+  log(`  研究域：${DOMAINS.length} 个；信号 ${research.meta.signalCount} 个；资产 ${research.meta.assets.length} 类；有效判断 ${research.signals.filter((s) => s.claim.status === "active").length} 个；台账 ${ledger.length} 条（已结算 ${ledger.filter((e) => e.resolved).length}）`);
   log(`  数据截止：高频 ${asOfDate}，月度评分 ${asOfMonth}`);
   log(`  当前象限：${regime.current.quadrantLabel}（增长 Z ${regime.current.growthZ} / 价格 Z ${regime.current.priceZ} / 综合 ${regime.current.compositeScore}）`);
   log(`  校验：${validation.checks.length} 项通过，${validation.warnings.length} 条警告`);

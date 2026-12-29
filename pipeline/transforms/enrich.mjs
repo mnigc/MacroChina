@@ -19,6 +19,16 @@ const PRECISION = {
   rebar_futures: 1,
   iron_ore_futures: 1,
   copper_futures: 1,
+  csi300: 1,
+  fci: 2,
+  property_chain: 2,
+  policy_gap: 3,
+  profit_cycle: 2,
+  export_volume_proxy: 2,
+  highfreq_activity: 2,
+  credit_momentum: 2,
+  fiscal_momentum: 2,
+  m2_gdp_gap: 2,
 };
 
 const FACTOR_Z_FIELD = {
@@ -35,7 +45,7 @@ function precisionOf(id) {
 }
 
 function sliceStart(def) {
-  if (def.tier === "synthetic") return "2023-01-01";
+  if (def.tier === "synthetic") return "2019-01-01";
   if (def.frequency === "daily") return "2018-01-01";
   return "2015-01-01";
 }
@@ -111,7 +121,7 @@ export function enrichIndicators(series, ctx) {
     const deltaPct = prev !== null && Math.abs(prev) > 1e-9 ? round((latest / prev - 1) * 100, 2) : null;
     const yearAgo = valueOneYearAgo(history, def);
     // 比率/得分类序列（%、pp、点、分）的“同比百分比”没有经济含义，只保留水平差 yoyDelta。
-    const levelLike = !["%", "pp", "点", "分"].includes(def.unit);
+    const levelLike = !["%", "pp", "点", "分", "σ"].includes(def.unit);
     const yoyPct = levelLike && yearAgo !== null && yearAgo > 0 ? round((latest / yearAgo - 1) * 100, 2) : null;
     const yoyDelta = yearAgo === null ? null : round(latest - yearAgo, 4);
 

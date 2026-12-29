@@ -21,6 +21,7 @@ export const CATEGORY_EN = {
   industry: "Industrials",
   sentiment: "Sentiment",
   cycle: "Cycle",
+  market: "Market",
 };
 
 export const QUADRANT_EN = {
@@ -54,6 +55,7 @@ export const SOURCE_EN = {
   "海关总署": "General Administration of Customs",
   "财政部": "Ministry of Finance",
   "新浪财经行情（上期所 / 大商所 / 外汇交易中心）": "Sina Finance (SHFE / DCE / CFETS)",
+  "腾讯证券行情（中证指数 / 交易所）": "Tencent Securities (CSI / exchanges)",
   "中债国债收益率曲线": "ChinaBond CGB Yield Curve",
   "MacroChina 模型合成": "MacroChina model",
 };
@@ -63,6 +65,7 @@ export const VIA_EN = {
   "人民银行官网": "pbc.gov.cn",
   "商务部": "MOFCOM",
   "新浪财经": "Sina Finance",
+  "腾讯证券": "Tencent Securities",
   "本平台": "MacroChina",
 };
 
@@ -314,6 +317,66 @@ export const INDICATOR_EN = {
     description: "Exports YoY minus imports YoY — the relative pull of external versus domestic demand.",
     methodology: "Export value YoY minus import value YoY (percentage points); distorted by prices and processing trade, directional reference only.",
   },
+  csi300: {
+    name: "CSI 300 Index",
+    shortName: "CSI 300",
+    description: "Close of the core A-share large-cap index; used in the financial conditions index, the high-frequency activity gauge and asset-mapping backtests (price index, excluding dividends).",
+    methodology: "Tencent Securities daily closes (sh000300), paginated back to 2018; a market-state and backtest benchmark, not an official total-return series.",
+  },
+  fci: {
+    name: "China Financial Conditions Index (MacroChina FCI)",
+    shortName: "FCI",
+    description: "A composite of real rates, credit impulse, CNY, A-share performance and the term spread; 0 is the historical mean, positive means easier financial conditions.",
+    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): real rate (inverted) 30%, credit impulse 25%, USD/CNH 3M change (inverted) 15%, CSI 300 3M return 20%, term spread 10%; missing components are re-weighted; no look-ahead.",
+  },
+  property_chain: {
+    name: "Property Chain Prosperity Index",
+    shortName: "Property chain",
+    description: "Composite of home-price diffusion, 70-city price YoY, rebar and iron ore YoY; 0 is the historical mean.",
+    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): diffusion 30%, 70-city YoY 30%, rebar YoY 20%, iron ore YoY 20%; missing components re-weighted; no look-ahead.",
+  },
+  policy_gap: {
+    name: "Policy Stance Gap (10Y yield residual)",
+    shortName: "Policy gap",
+    description: "The part of the 10Y CGB yield not explained by growth and inflation fundamentals; positive means tighter than fundamentals imply, negative means more accommodative.",
+    methodology: "Rolling 60-month (36 min) OLS of the month-end 10Y yield on a growth proxy (average Z of PMI, IP, retail sales, exports) and a price proxy (average Z of CPI, PPI); residual in percentage points. A proxy for policy stance, not the policy rate.",
+  },
+  profit_cycle: {
+    name: "Profit Cycle Proxy",
+    shortName: "Profit cycle",
+    description: "Directional proxy for corporate earnings conditions from PPI, PMI and the 10Y real rate; 0 is the historical mean.",
+    methodology: "Rolling 5-year Z-scores (60 months max, 24 min, clipped at ±2.5): PPI 40%, PMI−50 35%, real rate (inverted) 25%; industrial profits data is unavailable, so this is a price-sentiment-financing-cost proxy.",
+  },
+  export_volume_proxy: {
+    name: "Export Volume Proxy (exports − PPI)",
+    shortName: "Export volume",
+    description: "Export value YoY minus PPI YoY as a proxy for export volume growth, stripping out price effects.",
+    methodology: "Export value USD YoY minus PPI YoY (percentage points); PPI is a domestic industrial price index, not an export price index, so this is directional only.",
+  },
+  highfreq_activity: {
+    name: "High-Frequency Market Activity Index",
+    shortName: "HF activity",
+    description: "Daily risk-appetite and real-demand gauge from 20-day moves in copper, rebar, iron ore, CSI 300 and USD/CNH; 0 is the historical mean.",
+    methodology: "Each component's 20-trading-day return is Z-scored over a rolling 250-day window (120 min, clipped at ±2.5) and weighted: copper 30%, rebar 20%, iron ore 15%, CSI 300 20%, USD/CNH (inverted) 15%; missing components re-weighted; no look-ahead.",
+  },
+  credit_momentum: {
+    name: "Credit Impulse 3M Momentum",
+    shortName: "Credit momentum",
+    description: "Change in the credit impulse versus three months earlier — whether credit thrust is accelerating or fading.",
+    methodology: "Credit impulse_t minus credit impulse_{t-3} (percentage points).",
+  },
+  fiscal_momentum: {
+    name: "Fiscal Stance 6M Momentum",
+    shortName: "Fiscal momentum",
+    description: "Six-month change in the fiscal relative strength (nominal GDP YoY minus fiscal revenue YoY).",
+    methodology: "Fiscal relative strength_t minus t-6 (percentage points); positive means revenue is weakening relative to nominal growth (looser), though tax-base weakness can also drive it.",
+  },
+  m2_gdp_gap: {
+    name: "M2 minus Nominal GDP Gap",
+    shortName: "M2-GDP",
+    description: "M2 YoY minus nominal GDP YoY — the redundancy of money supply relative to nominal output; a widening positive gap usually means ample liquidity.",
+    methodology: "M2 YoY minus nominal GDP YoY (percentage points); nominal GDP is carried forward at publication timing: month-end t uses only quarters ending on or before t−1.",
+  },
 };
 
 export const SOURCE_STATUS_EN = {
@@ -341,5 +404,10 @@ export const SOURCE_STATUS_EN = {
     nameEn: "PBoC · Financial Statistics Report",
     publisherEn: "People's Bank of China",
     noteEn: "Official TSF stock and YoY, M2, parsed from the PBoC website as the stock anchor.",
+  },
+  "market-assets": {
+    nameEn: "Tencent Securities · Indices and ETFs",
+    publisherEn: "CSI / SSE / SZSE",
+    noteEn: "A-share style indices, the 10Y CGB ETF and the gold ETF daily closes, used as asset-mapping backtest vehicles.",
   },
 };

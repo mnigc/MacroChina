@@ -4,15 +4,13 @@ import { paletteFor } from "../lib/chartTheme";
 import { useLang } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { changeView, fmtDate, fmtNumber, fmtValue, indName, labelOf, trendLabel, unitText } from "../lib/format";
-import type { Frequency, Indicator, Tier } from "../lib/types";
+import type { Frequency, Indicator } from "../lib/types";
 import Sparkline from "./ui/Sparkline";
 import StateBox from "./ui/StateBox";
 
-type TierFilter = "all" | Tier;
+type DomainFilter = "all" | string;
 type FreqFilter = "all" | Frequency;
 type SortKey = "default" | "latest" | "name";
-
-const TIER_ORDER: Tier[] = ["featured", "special", "synthetic"];
 
 function initialParam(key: string): string | null {
   if (typeof window === "undefined") return null;
@@ -30,10 +28,7 @@ export default function IndicatorExplorer() {
   const theme = useTheme();
   const zh = lang === "zh";
   const P = paletteFor(theme);
-  const [tier, setTier] = useState<TierFilter>(() => {
-    const p = initialParam("tier");
-    return p === "featured" || p === "special" || p === "synthetic" ? p : "all";
-  });
+  const [domain, setDomain] = useState<DomainFilter>(() => initialParam("domain") ?? "all");
   const [category, setCategory] = useState<string>(() => initialParam("cat") ?? "all");
   const [freq, setFreq] = useState<FreqFilter>("all");
   const [query, setQuery] = useState<string>(() => initialParam("q") ?? "");
@@ -46,8 +41,10 @@ export default function IndicatorExplorer() {
     const cats = Object.values(data.meta.categories).sort((a, b) => a.order - b.order);
     const presentCats = cats.filter((c) => data.indicators.some((i) => i.category === c.id));
 
+    const domains = data.meta.domains ?? [];
+    const domainOrder = new Map(domains.map((d, i) => [d.id, i]));
     const filtered = data.indicators.filter((ind) => {
-      if (tier !== "all" && ind.tier !== tier) return false;
+      if (domain !== "all" && ind.domain !== domain) return false;
       if (category !== "all" && ind.category !== category) return false;
       if (freq !== "all" && ind.frequency !== freq) return false;
       if (!q) return true;
@@ -63,6 +60,9 @@ export default function IndicatorExplorer() {
         ind.methodologyEn ?? "",
         data.meta.categories[ind.category]?.label ?? "",
         data.meta.categories[ind.category]?.labelEn ?? "",
+        domains.find((d) => d.id === ind.domain)?.name ?? "",
+        domains.find((d) => d.id === ind.domain)?.nameEn ?? "",
+        ind.roleLabel ?? "",
         ...(ind.tags ?? []),
       ]
         .join(" ")
@@ -75,13 +75,13 @@ export default function IndicatorExplorer() {
     if (sort === "name") sorted.sort((a) => (zh ? a.shortName : a.shortNameEn ?? a.shortName).localeCompare(zh ? a.shortName : a.shortNameEn ?? a.shortName, zh ? "zh-CN" : "en"));
     if (sort === "default") {
       sorted.sort((a, b) => {
-        const t = TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier);
-        if (t !== 0) return t;
+        const d = (domainOrder.get(a.domain ?? "") ?? 99) - (domainOrder.get(b.domain ?? "") ?? 99);
+        if (d !== 0) return d;
         return (data.meta.categories[a.category]?.order ?? 99) - (data.meta.categories[b.category]?.order ?? 99);
       });
     }
-    return { cats: presentCats, filtered: sorted, total: data.indicators.length };
-  }, [data, tier, category, freq, query, sort, zh]);
+    return { cats: presentCats, domains, filtered: sorted, total: data.indicators.length };
+  }, [data, domain, category, freq, query, sort, zh]);
 
   if (loading || error || !data || !view) {
     return (
@@ -91,13 +91,13 @@ export default function IndicatorExplorer() {
     );
   }
 
-  const tierCount = (t: TierFilter) => (t === "all" ? data.indicators.length : data.indicators.filter((i) => i.tier === t).length);
+  const domainCount = (d: DomainFilter) => (d === "all" ? data.indicators.length : data.indicators.filter((i) => i.domain === d).length);
   const catCount = (c: string) => data.indicators.filter((i) => i.category === c).length;
-  const hasFilter = tier !== "all" || category !== "all" || freq !== "all" || query.trim() !== "";
+  const hasFilter = domain !== "all" || category !== "all" || freq !== "all" || query.trim() !== "";
   const freqLabel = (f: Frequency) => (zh ? (f === "monthly" ? "月度" : f === "quarterly" ? "季度" : "日度") : f === "monthly" ? "monthly" : f === "quarterly" ? "quarterly" : "daily");
 
   const reset = () => {
-    setTier("all");
+    setDomain("all");
     setCategory("all");
     setFreq("all");
     setQuery("");
@@ -106,12 +106,13 @@ export default function IndicatorExplorer() {
 
   const exportCsv = () => {
     const header = zh
-      ? ["id", "指标", "层级", "类别", "频率", "单位", "最新日期", "最新值", "较前值", "同比(%)", "5年分位(%)", "Z分数", "是否滞后", "数据来源"]
-      : ["id", "indicator", "tier", "category", "frequency", "unit", "latest_date", "latest", "change", "yoy_pct", "pct_5y", "z_score", "stale", "source"];
+      ? ["id", "指标", "研究域", "角色", "类别", "频率", "单位", "最新日期", "最新值", "较前值", "同比(%)", "5年分位(%)", "Z分数", "是否滞后", "数据来源"]
+      : ["id", "indicator", "domain", "role", "category", "frequency", "unit", "latest_date", "latest", "change", "yoy_pct", "pct_5y", "z_score", "stale", "source"];
     const rows = view.filtered.map((i: Indicator) => [
       i.id,
       indName(i, lang),
-      labelOf(data.meta.tiers[i.tier], lang),
+      zh ? view.domains.find((d) => d.id === i.domain)?.name ?? i.domain ?? "" : view.domains.find((d) => d.id === i.domain)?.nameEn ?? i.domain ?? "",
+      zh ? i.roleLabel ?? i.role ?? "" : i.roleLabelEn ?? i.role ?? "",
       zh ? data.meta.categories[i.category]?.label ?? i.category : data.meta.categories[i.category]?.labelEn ?? i.category,
       i.frequency,
       unitText(i.unit, lang),
@@ -141,26 +142,26 @@ export default function IndicatorExplorer() {
       <div className="page-hero" style={{ borderBottom: 0, paddingBottom: 0 }}>
         <div className="page-hero-grid">
           <div>
-            <span className="eyebrow">Indicator Explorer</span>
-            <h1>{zh ? "指标中心" : "Indicators"}</h1>
+            <span className="eyebrow">Data Dictionary</span>
+            <h1>{zh ? "指标字典" : "Data Dictionary"}</h1>
             <p className="lead">
               {zh
-                ? `${view.total} 个指标，三层体系、十个类别。按层级、类别、频率与关键词筛选；点击任意一行查看历史走势、计算口径、数据来源与相关指标。`
-                : `${view.total} indicators across three tiers and ten categories. Filter by tier, category, frequency or keyword; click any row for history, definitions, sources and related series.`}
+                ? `${view.total} 个指标的完整口径、来源与历史。按研究域、类别、频率与关键词筛选；点击任意一行查看历史走势、计算公式、数据来源与相关指标。主导航按研究域组织，本页是底层数据字典。`
+                : `${view.total} indicators with definitions, sources and history. Filter by research domain, category, frequency or keyword; click any row for history, formulas, sources and related series.`}
             </p>
           </div>
           <div className="page-hero-stats">
             <div className="ph-stat">
-              <b>{data.meta.tierCounts.featured}</b>
-              <span>{zh ? "特色指标" : "Featured"}</span>
+              <b>{view.domains.length}</b>
+              <span>{zh ? "研究域" : "Domains"}</span>
             </div>
             <div className="ph-stat">
-              <b>{data.meta.tierCounts.special}</b>
-              <span>{zh ? "特别指标" : "Special"}</span>
+              <b>{view.cats.length}</b>
+              <span>{zh ? "类别" : "Categories"}</span>
             </div>
             <div className="ph-stat">
-              <b>{data.meta.tierCounts.synthetic}</b>
-              <span>{zh ? "特殊指标" : "Synthetic"}</span>
+              <b>{data.meta.research?.signalCount ?? 12}</b>
+              <span>{zh ? "信号契约" : "Signals"}</span>
             </div>
           </div>
         </div>
@@ -168,14 +169,14 @@ export default function IndicatorExplorer() {
 
       <section className="panel explorer-toolbar" aria-label={zh ? "指标筛选" : "Indicator filters"}>
         <div className="toolbar-row">
-          <span className="toolbar-label">{zh ? "层级" : "Tier"}</span>
+          <span className="toolbar-label">{zh ? "研究域" : "Domain"}</span>
           <div className="chip-group">
-            <button className={`chip ${tier === "all" ? "active" : ""}`} onClick={() => setTier("all")}>
-              {zh ? "全部" : "All"} <span className="count">{tierCount("all")}</span>
+            <button className={`chip ${domain === "all" ? "active" : ""}`} onClick={() => setDomain("all")}>
+              {zh ? "全部" : "All"} <span className="count">{domainCount("all")}</span>
             </button>
-            {TIER_ORDER.map((t) => (
-              <button key={t} className={`chip ${tier === t ? "active" : ""}`} onClick={() => setTier(t)}>
-                {labelOf(data.meta.tiers[t], lang)} <span className="count">{tierCount(t)}</span>
+            {view.domains.map((d) => (
+              <button key={d.id} className={`chip ${domain === d.id ? "active" : ""}`} onClick={() => setDomain(d.id)}>
+                {zh ? d.name : d.nameEn} <span className="count">{domainCount(d.id)}</span>
               </button>
             ))}
           </div>
@@ -229,7 +230,7 @@ export default function IndicatorExplorer() {
               onChange={(e) => setSort(e.target.value as SortKey)}
               style={{ height: 32, border: "1px solid var(--line)", background: "var(--surface)", borderRadius: 3, padding: "0 8px", fontSize: 12 }}
             >
-              <option value="default">{zh ? "层级 / 类别" : "Tier / category"}</option>
+              <option value="default">{zh ? "研究域 / 类别" : "Domain / category"}</option>
               <option value="latest">{zh ? "最新更新" : "Latest update"}</option>
               <option value="name">{zh ? "名称" : "Name"}</option>
             </select>
@@ -267,7 +268,7 @@ export default function IndicatorExplorer() {
             <thead>
               <tr>
                 <th>{zh ? "指标" : "Indicator"}</th>
-                <th>{zh ? "层级" : "Tier"}</th>
+                <th>{zh ? "研究域" : "Domain"}</th>
                 <th>{zh ? "类别" : "Category"}</th>
                 <th>{zh ? "最新值" : "Latest"}</th>
                 <th>{zh ? "最新变化" : "Change"}</th>
@@ -277,7 +278,7 @@ export default function IndicatorExplorer() {
               </tr>
             </thead>
             <tbody
-              key={`${tier}-${category}-${freq}-${query}-${sort}-${lang}`}
+              key={`${domain}-${category}-${freq}-${query}-${sort}-${lang}`}
               className="mc-table-body"
             >
               {view.filtered.map((ind) => {
@@ -303,7 +304,7 @@ export default function IndicatorExplorer() {
                       </div>
                     </td>
                     <td>
-                      <span className={`tag tag-${ind.tier}`}>{labelOf(data.meta.tiers[ind.tier], lang)}</span>
+                      <span className="tag tag-neutral">{zh ? view.domains.find((d) => d.id === ind.domain)?.name ?? ind.domain : view.domains.find((d) => d.id === ind.domain)?.nameEn ?? ind.domain}</span>
                     </td>
                     <td>{labelOf(data.meta.categories[ind.category], lang) ?? ind.category}</td>
                     <td>
