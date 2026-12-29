@@ -365,8 +365,7 @@ ul, ol {
   display: flex;
   align-items: center;
   gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
 
 .nav::-webkit-scrollbar { display: none; }
@@ -400,6 +399,55 @@ ul, ol {
   transform-origin: left center;
   animation: mc-rule-in var(--dur-2) var(--ease) both;
 }
+
+/* 研究域下拉菜单（桌面端悬停/键盘聚焦展开） */
+.nav-item-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nav-drop {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: -6px;
+  padding-top: 8px;
+  z-index: 60;
+}
+
+.nav-item-menu:hover .nav-drop,
+.nav-item-menu:focus-within .nav-drop {
+  display: block;
+}
+
+.nav-drop-inner {
+  min-width: 236px;
+  padding: 5px;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: var(--shadow-soft);
+}
+
+.nav .nav-drop a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.nav .nav-drop a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.nav .nav-drop .nd-name { flex: 1; }
+.nav .nav-drop .nd-count { font-family: var(--mono); font-size: 10px; color: var(--faint); }
 
 /* ── Ticker strip ───────────────────────────────────────────────────── */
 
@@ -2553,6 +2601,9 @@ html[data-lang="en"] [data-lang-block="en"] { display: block; }
   .domain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .two-col { grid-template-columns: 1fr; }
   .signal-row { grid-template-columns: 1fr; gap: 6px; }
+  .nav { overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-drop { display: none !important; }
 }
 @media (max-width: 640px) {
   .domain-grid { grid-template-columns: 1fr; }

@@ -180,9 +180,6 @@ export default function ResearchHome() {
                 {zh ? "域内指标按状态、驱动、验证、资产信号四类角色标注" : "Indicators carry one of four roles: state, driver, validation, asset signal"}
               </span>
             </div>
-            <a className="section-link" href="/domains">
-              {zh ? "全部研究域 →" : "All domains →"}
-            </a>
           </div>
           <div className="domain-grid">
             {domains.map((d) => (

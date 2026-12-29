@@ -1,14 +1,19 @@
 ---
 import HeaderTools from "../react/HeaderTools";
+import { readDatasetSync } from "../lib/server-data";
 
 interface Props {
   active?: string;
 }
 
 const { active = "" } = Astro.props;
+const dataset = readDatasetSync();
+const domains = dataset?.meta?.domains ?? [];
+const domainCount = (id: string) => dataset?.indicators.filter((i) => i.domain === id).length ?? 0;
+const firstDomainHref = domains[0] ? `/domains/${domains[0].id}` : "/";
 const nav = [
   { id: "home", label: "总览", labelEn: "Overview", href: "/" },
-  { id: "domains", label: "研究域", labelEn: "Domains", href: "/domains" },
+  { id: "domains", label: "研究域", labelEn: "Domains", href: firstDomainHref, menu: true },
   { id: "mapping", label: "资产映射", labelEn: "Asset Mapping", href: "/mapping" },
   { id: "scorecard", label: "信号记分卡", labelEn: "Scorecard", href: "/scorecard" },
   { id: "indicators", label: "指标字典", labelEn: "Data Dictionary", href: "/indicators" },
@@ -27,17 +32,45 @@ const nav = [
       </span>
     </a>
     <nav class="nav" aria-label="主导航" data-i18n-aria-zh="主导航" data-i18n-aria-en="Primary navigation">
-      {nav.map((item) => (
-        <a
-          href={item.href}
-          class={active === item.id ? "active" : ""}
-          aria-current={active === item.id ? "page" : undefined}
-          data-i18n-zh={item.label}
-          data-i18n-en={item.labelEn}
-        >
-          {item.label}
-        </a>
-      ))}
+      {
+        nav.map((item) =>
+          item.menu ? (
+            <div class="nav-item-menu">
+              <a
+                href={item.href}
+                class={active === item.id ? "active" : ""}
+                aria-current={active === item.id ? "page" : undefined}
+                aria-haspopup="true"
+                data-i18n-zh={item.label}
+                data-i18n-en={item.labelEn}
+              >
+                {item.label}
+              </a>
+              <div class="nav-drop">
+                <div class="nav-drop-inner" role="menu">
+                  {domains.map((d) => (
+                    <a href={`/domains/${d.id}`} role="menuitem">
+                      <span class="domain-dot" style={`background:${d.color}`} />
+                      <span class="nd-name" data-i18n-zh={d.name} data-i18n-en={d.nameEn}>{d.name}</span>
+                      <span class="nd-count">{domainCount(d.id)}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <a
+              href={item.href}
+              class={active === item.id ? "active" : ""}
+              aria-current={active === item.id ? "page" : undefined}
+              data-i18n-zh={item.label}
+              data-i18n-en={item.labelEn}
+            >
+              {item.label}
+            </a>
+          ),
+        )
+      }
     </nav>
     <div class="header-tools-slot">
       <HeaderTools client:load />
