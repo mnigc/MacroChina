@@ -6,6 +6,7 @@ web/node_modules/
 web/dist/
 web/.astro/
 .astro/
+.wrangler/
 
 # 数据管道原始响应缓存（可重建）
 .cache/
