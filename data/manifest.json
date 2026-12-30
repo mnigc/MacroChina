@@ -1,8 +1,8 @@
 {
   "name": "MacroChina",
   "version": "0.2.0",
-  "generatedAt": "2026-12-29T14:07:36.621Z",
-  "asOfDate": "2026-12-29",
+  "generatedAt": "2026-12-30T17:50:48.002Z",
+  "asOfDate": "2026-12-31",
   "asOfMonth": "2026-11",
   "indicatorCount": 56,
   "tierCounts": {
@@ -46,7 +46,7 @@
       "publisher": "上海期货交易所 / 大连商品交易所 / 中国外汇交易中心 / 中央结算公司",
       "url": "https://finance.sina.com.cn/futures/",
       "note": "商品期货为主力连续合约收盘价（RB0/I0/CU0），未做复权；汇率取离岸人民币日线并用实时报价补齐当日；仅作高频价格信号。",
-      "latestDate": "2026-12-29",
+      "latestDate": "2026-12-31",
       "status": "live",
       "cachedAt": null,
       "error": null,
@@ -89,11 +89,21 @@
       "publisher": "东方财富（汇总沪深交易所行情）",
       "url": "https://quote.eastmoney.com/",
       "note": "资产回测与台账使用 ETF 前复权收盘价（含分红再投资）；腾讯行情作为备用源。指标库中的沪深300读数仍为官方价格指数（不含股息）。",
-      "latestDate": "2026-12-29",
+      "latestDate": "2026-12-30",
       "status": "live",
       "cachedAt": null,
       "error": null,
-      "partialErrors": [],
+      "partialErrors": [
+        "沪深300ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.510300&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "红利ETF(510880) 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.510880&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "十年国债ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.511260&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "中证500ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.510500&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "创业板ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=0.159915&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "黄金ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.518880&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "中证1000ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.512100&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "上证50ETF 东方财富失败已切腾讯：请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.510050&klt=101&fqt=1&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed",
+        "沪深300价格指数: 请求失败 https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000300&klt=101&fqt=0&beg=20180101&end=20261231&lmt=10000&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf53：fetch failed"
+      ],
       "nameEn": "Eastmoney Securities · Total-return ETF proxies",
       "publisherEn": "Eastmoney (SSE / SZSE quotes)",
       "noteEn": "Forward-adjusted ETF closes (dividends reinvested) for backtests and ledger; the CSI 300 macro indicator itself remains the official price index."
@@ -118,7 +128,7 @@
       "publisher": "全国银行间同业拆借中心（东方财富数据中心汇总）",
       "url": "https://data.eastmoney.com/shibor/",
       "note": "Shibor 1 周与 3 个月品种日度报价，用于刻画银行间短端资金价格松紧；接入流动性因子时取月末值并对利率变动取反向（下行=宽松）。",
-      "latestDate": "2026-12-29",
+      "latestDate": "2026-12-30",
       "status": "live",
       "cachedAt": null,
       "error": null,
@@ -164,7 +174,9 @@
   "validation": {
     "ok": true,
     "errors": [],
-    "warnings": [],
+    "warnings": [
+      "csi300（沪深300指数）最新值 4 超出常规区间 [500, 20000]，请核对数据源"
+    ],
     "checks": [
       {
         "name": "指标数量与注册表一致",
@@ -208,7 +220,7 @@
   },
   "files": {
     "dataset": "macro-china.json",
-    "snapshot": "snapshots/macro-china-2026-12-29.json",
+    "snapshot": "snapshots/macro-china-2026-12-31.json",
     "research": "research.json",
     "assets": "assets.json",
     "ledger": "claim-ledger.json"
